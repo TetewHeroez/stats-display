@@ -26,11 +26,12 @@ const assetFetch = vi.fn(() => Promise.resolve(new Response("Wizard")));
 const env = { GITHUB_USERNAME: "tetewheroez", ASSETS: { fetch: assetFetch } };
 
 const upstreamFetch = vi.fn<typeof fetch>();
+let expectedAuthorization: string | null;
 
-function request(path: string, method = "GET") {
+function request(path: string, method = "GET", publicToken?: string) {
   return worker.fetch(
     new Request(`https://stats.example.test${path}`, { method }),
-    env,
+    publicToken ? { ...env, GITHUB_PUBLIC_READ_TOKEN: publicToken } : env,
     { waitUntil },
   );
 }
@@ -41,12 +42,16 @@ function search(total: number) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  expectedAuthorization = null;
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
   vi.stubGlobal("caches", undefined);
   vi.stubGlobal("fetch", upstreamFetch);
   upstreamFetch.mockImplementation((input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
     expect(url.origin).toBe("https://api.github.com");
-    expect(new Headers(init?.headers).has("Authorization")).toBe(false);
+    expect(new Headers(init?.headers).get("Authorization")).toBe(
+      expectedAuthorization,
+    );
     expect(init?.redirect).toBe("manual");
 
     switch (url.pathname) {
@@ -69,10 +74,12 @@ beforeEach(() => {
         return Promise.resolve(Response.json(publicRepo));
       case "/search/commits":
         expect(url.searchParams.get("q")).toContain("author:tetewheroez");
+        expect(url.searchParams.get("q")).toContain("is:public");
         return Promise.resolve(search(78));
       case "/search/issues": {
         const query = url.searchParams.get("q") ?? "";
         expect(query).toContain("author:tetewheroez");
+        expect(query).toContain("is:public");
         return Promise.resolve(
           search(
             query.includes("is:merged") ? 12 : query.includes("is:pr") ? 17 : 9,
@@ -86,6 +93,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -168,14 +176,31 @@ describe("personal public Worker cards", () => {
 
   it("keeps upstream error details out of responses and the cache", async () => {
     upstreamFetch.mockResolvedValueOnce(
-      new Response("UPSTREAM_DETAIL_FIXTURE", { status: 429 }),
+      new Response("UPSTREAM_DETAIL_FIXTURE", {
+        status: 429,
+        headers: {
+          "Retry-After": "120",
+          "X-RateLimit-Remaining": "0",
+          "X-GitHub-Request-Id": "UPSTREAM_ID_FIXTURE",
+        },
+      }),
     );
     const response = await request("/api/pin?repo=stats-display");
     expect(response.status).toBe(503);
-    expect(response.headers.get("Retry-After")).toBe("60");
+    expect(response.headers.get("Retry-After")).toBe("120");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(await response.text()).not.toContain("UPSTREAM_DETAIL_FIXTURE");
+    const body = await response.text();
+    expect(body).toContain("Public GitHub API rate limit reached.");
+    expect(body).not.toContain("UPSTREAM_DETAIL_FIXTURE");
     expect(waitUntil).not.toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+      "GitHub REST request was rejected",
+      {
+        status: 429,
+        rateLimitRemaining: 0,
+        hasGitHubRequestId: true,
+      },
+    );
   });
 
   it("does not follow upstream redirects", async () => {
@@ -189,6 +214,53 @@ describe("personal public Worker cards", () => {
     expect(response.status).toBe(503);
     expect(upstreamFetch).toHaveBeenCalledOnce();
     expect(waitUntil).not.toHaveBeenCalled();
+  });
+
+  it("uses the primary rate-limit reset when GitHub omits Retry-After", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    upstreamFetch.mockResolvedValueOnce(
+      new Response(null, {
+        status: 403,
+        headers: {
+          "X-RateLimit-Remaining": "0",
+          "X-RateLimit-Reset": "1800000600",
+        },
+      }),
+    );
+    const response = await request("/api/pin?repo=stats-display");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("600");
+  });
+
+  it("uses the optional read token only for GitHub public data requests", async () => {
+    const token = "github_pat_PUBLIC_READ_FIXTURE";
+    expectedAuthorization = `Bearer ${token}`;
+    const results = await Promise.all([
+      request("/api?show=contributions", "GET", token),
+      request("/api/top-langs", "GET", token),
+      request("/api/pin?repo=stats-display", "GET", token),
+    ]);
+    for (const response of results) {
+      expect(response.status).toBe(200);
+      expect(await response.text()).not.toContain(token);
+    }
+    expect(upstreamFetch).toHaveBeenCalledTimes(7);
+    const denied = await request("/api?username=another-account", "GET", token);
+    expect(denied.status).toBe(400);
+    expect(upstreamFetch).toHaveBeenCalledTimes(7);
+  });
+
+  it("leaves unsupported credentials out of the upstream request and logs", async () => {
+    const response = await request(
+      "/api/pin?repo=stats-display",
+      "GET",
+      "ghp_CLASSIC_FIXTURE",
+    );
+    expect(response.status).toBe(200);
+    expect(upstreamFetch).toHaveBeenCalledOnce();
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+      "GitHub public read credentials must be fine-grained",
+    );
   });
 
   it("caches only the rendered SVG and normalizes equivalent public requests", async () => {

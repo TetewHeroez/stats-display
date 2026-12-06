@@ -73,3 +73,11 @@ Latensi HTTP lokal dari permintaan loopback sampai SVG selesai dibaca. Kartu men
 Cache hit memakai SVG yang sudah dirender. Cache API Cloudflare berlaku per pusat data. Batas Workers Free yang diperiksa mencantumkan 10 ms CPU per request dan 50 subrequest per invokasi. Latensi lokal di atas adalah waktu HTTP keseluruhan. Pengukuran CPU, memori, dan kuota pada deployment aktual Workers Free masih memerlukan akses akun Cloudflare. [Cloudflare Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/) · [Batas Workers](https://developers.cloudflare.com/workers/platform/limits/)
 
 **Gate Fase 1** masih terbuka sampai smoke test dan pengukuran CPU di Workers Free selesai. REST Search memberi commit publik dari branch default yang terindeks. Rank dan agregat kontribusi menunggu sumber data serta [uji izin minimum](permissions-matrix.md). Kartu kontribusi, badge, npm, dan uptime menunggu fase berikutnya.
+
+## Pengujian deployment Cloudflare
+
+6 Desember 2026 UTC. `/health` dan `/frontend/` merespons HTTP 200 di deployment publik. Chromium berhasil memilih Repo Card dan tema, lalu menyalin Markdown dengan origin Workers yang benar. Ketiga kartu masih menampilkan SVG galat HTTP 503 pada pengujian pertama. Permintaan dengan username lain mendapat HTTP 400.
+
+Diagnostik internal mengonfirmasi REST GitHub merespons HTTP 403 dengan sisa kuota 0 untuk subrequest tanpa token. Permintaan Repo Card yang gagal memakai CPU 3 ms dan wall time 40 ms, dengan outcome `ok` pada log invokasi. Kuota REST tanpa autentikasi berlaku per IP. Angka CPU ini berlaku untuk permintaan yang berhenti sebelum berhasil membuat kartu. [Batas GitHub REST](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+
+Perbaikan sudah diterapkan ke Worker yang sama. Worker mendukung secret fine-grained `GITHUB_PUBLIC_READ_TOKEN` dengan akses **Public Repositories**. Kueri Search memakai `is:public`, dan kartu repo atau bahasa memeriksa visibilitas publik. SVG galat kuota mengikuti `Retry-After` atau waktu reset yang diberikan GitHub. Build serta 862 tes lulus, termasuk 24 tes Worker dan pemeriksaan format keluaran. Sembilan SVG acuan upstream juga cocok. Uji kartu live dengan autentikasi menunggu pengelola memasang secret. [Panduan deploy](deploy.md#token-github-untuk-kuota-rest-publik)

@@ -14,6 +14,7 @@ import type { CardRoute } from "./options.js";
 
 interface Env {
   GITHUB_USERNAME: string;
+  GITHUB_PUBLIC_READ_TOKEN?: string;
   STATS_CACHE_SECONDS?: string;
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
@@ -86,11 +87,20 @@ async function publicSvg(
     return hit;
   }
 
+  const token = env.GITHUB_PUBLIC_READ_TOKEN?.trim();
+  const github = {
+    username,
+    token: token?.startsWith("github_pat_") ? token : undefined,
+  };
+  if (token && github.token === undefined) {
+    console.warn("GitHub public read credentials must be fine-grained");
+  }
+
   let body: string;
   switch (card.route) {
     case "stats": {
       const statsOptions = card.options;
-      const { stats, unavailable } = await publicStats(username, {
+      const { stats, unavailable } = await publicStats(github, {
         allCommits: statsOptions.include_all_commits ?? false,
         year: statsOptions.commits_year,
         showMerged:
@@ -108,7 +118,7 @@ async function publicSvg(
     case "top-langs": {
       const languageOptions = card.options;
       const languages = await publicLanguages(
-        username,
+        github,
         languageOptions.size_weight ?? 1,
         languageOptions.count_weight ?? 0,
       );
@@ -117,7 +127,7 @@ async function publicSvg(
     }
     case "pin": {
       const { repo, card_width: width, ...pinOptions } = card.options;
-      body = renderRepoCard(await publicRepo(username, repo), {
+      body = renderRepoCard(await publicRepo(github, repo), {
         ...pinOptions,
         ...(width === undefined ? {} : { card_width_input: width }),
       });
@@ -176,10 +186,17 @@ export default {
         error instanceof RequestError
           ? error.message
           : "This card is temporarily unavailable.";
-      return svgResponse(
+      const response = svgResponse(
         renderError({ message, renderOptions: { show_repo_link: false } }),
         status,
       );
+      if (
+        error instanceof RequestError &&
+        error.retryAfterSeconds !== undefined
+      ) {
+        response.headers.set("Retry-After", String(error.retryAfterSeconds));
+      }
+      return response;
     }
   },
 };

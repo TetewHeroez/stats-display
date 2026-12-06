@@ -15,4 +15,15 @@ Status per 6 Desember 2026. Tabel mencatat audit awal. Kartu Worker telah diuji 
 - Top Languages memanggil REST bahasa untuk repo publik non-fork dan menghasilkan SVG dengan data asli. Repo Card memverifikasi visibilitas publik yang dikembalikan REST GitHub. Keduanya lulus pemeriksaan penolakan fixture repo privat. [REST repos GitHub](https://docs.github.com/en/rest/repos/repos)
 - Agregat kontribusi privat tetap `N/A`. Matriks scope untuk `read:user` dan akses repo baca saja masih berstatus perlu validasi.
 
+## Autentikasi REST publik di Workers
+
+Worker dapat memakai fine-grained personal access token dengan pemilik sumber daya `TetewHeroez`, pilihan **Public Repositories**, dan tanpa izin tambahan. GitHub menyertakan akses baca ke repo publik pada token tersebut. Simpan token sebagai secret `GITHUB_PUBLIC_READ_TOKEN` di Worker. [Pengaturan token GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token)
+
+| Permintaan REST                                                                                   | Akses yang diperlukan                         | Batas data                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /search/commits`, `GET /search/issues`                                                       | Tanpa izin tambahan untuk fine-grained token. | Kueri tetap memakai pemilik proyek dan `is:public`. [GitHub REST Search](https://docs.github.com/en/rest/search/search)                                                         |
+| `GET /users/{username}/repos`, `GET /repos/{owner}/{repo}`, `GET /repos/{owner}/{repo}/languages` | Metadata baca untuk repo publik.              | Worker memverifikasi kepemilikan dan visibilitas publik sebelum merender atau mengambil rincian bahasa. [GitHub REST Repositories](https://docs.github.com/en/rest/repos/repos) |
+
+Uji autentikasi live menunggu secret publik dari pengelola proyek. Agregat privat memakai jalur validasi yang berbeda.
+
 Saat uji opt-in diizinkan, bandingkan kueri agregat untuk rentang yang identik melalui akses publik dan kandidat `read:user`. Verifikasi cakupan kalender sebelum memberi label cakupan. Periksa apakah kontribusi terbatas sudah tercakup di total kalender sebelum mempertimbangkan penjumlahan. Simpan hasil uji sebagai status dan cakupan metrik. Ambil hanya nilai agregat yang diperlukan renderer, serta verifikasi SVG, deskripsi aksesibilitas, pesan error, dan log dengan fixture yang sengaja memuat nama repo privat.

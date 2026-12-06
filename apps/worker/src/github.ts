@@ -13,6 +13,11 @@ const LANGUAGE_BATCH_SIZE = 4;
 const REPO_NAME = /^(?!\.{1,2}$)[\w.-]{1,100}$/;
 const DAY = 24 * 60 * 60 * 1000;
 
+interface PublicGitHubSource {
+  username: string;
+  token: string | undefined;
+}
+
 function githubUnavailable(): RequestError {
   return new RequestError(
     503,
@@ -48,7 +53,11 @@ function publicText(value: unknown, length: number): string | null {
     .replaceAll(">#", "＞#");
 }
 
-async function githubRead(path: string, query?: Record<string, string>) {
+async function githubRead(
+  source: PublicGitHubSource,
+  path: string,
+  query?: Record<string, string>,
+) {
   const url = new URL(path, API_URL);
   url.search = new URLSearchParams(query).toString();
   try {
@@ -56,23 +65,60 @@ async function githubRead(path: string, query?: Record<string, string>) {
       headers: {
         Accept: "application/vnd.github+json",
         "User-Agent": "stats-display",
+        ...(source.token ? { Authorization: `Bearer ${source.token}` } : {}),
       },
       redirect: "manual",
       signal: AbortSignal.timeout(5000),
     });
-  } catch {
+  } catch (error) {
+    console.warn("GitHub REST connection failed", {
+      reason:
+        error instanceof Error && error.name === "TimeoutError"
+          ? "timeout"
+          : "transport",
+    });
     throw githubUnavailable();
   }
 }
 
 async function readJson(response: Response): Promise<unknown> {
   if (!response.ok) {
+    const remainingHeader = response.headers.get("X-RateLimit-Remaining");
+    const remaining =
+      remainingHeader !== null && /^\d{1,8}$/.test(remainingHeader)
+        ? Number(remainingHeader)
+        : null;
+    const retryAfter = response.headers.get("Retry-After");
+    console.warn("GitHub REST request was rejected", {
+      status: response.status,
+      rateLimitRemaining: remaining,
+      hasGitHubRequestId: response.headers.has("X-GitHub-Request-Id"),
+    });
     await response.body?.cancel();
+    if (
+      response.status === 429 ||
+      (response.status === 403 && (remaining === 0 || retryAfter !== null))
+    ) {
+      const reset =
+        remaining === 0 ? response.headers.get("X-RateLimit-Reset") : null;
+      const delay =
+        retryAfter !== null && /^\d{1,8}$/.test(retryAfter)
+          ? Number(retryAfter)
+          : reset !== null && /^\d{1,12}$/.test(reset)
+            ? Number(reset) - Math.floor(Date.now() / 1000)
+            : 60;
+      throw new RequestError(
+        503,
+        "Public GitHub API rate limit reached.",
+        Math.max(1, delay),
+      );
+    }
     throw githubUnavailable();
   }
   try {
     return (await response.json()) as unknown;
   } catch {
+    console.warn("GitHub REST returned unreadable JSON");
     throw githubUnavailable();
   }
 }
@@ -95,8 +141,9 @@ function isOwnedPublicRepo(
   );
 }
 
-async function publicRepositories(username: string) {
-  const response = await githubRead(`/users/${username}/repos`, {
+async function publicRepositories(source: PublicGitHubSource) {
+  const { username } = source;
+  const response = await githubRead(source, `/users/${username}/repos`, {
     type: "owner",
     per_page: String(REPO_PAGE_SIZE),
     sort: "pushed",
@@ -112,8 +159,12 @@ async function publicRepositories(username: string) {
   };
 }
 
-async function searchCount(resource: "issues" | "commits", query: string) {
-  const response = await githubRead(`/search/${resource}`, {
+async function searchCount(
+  source: PublicGitHubSource,
+  resource: "issues" | "commits",
+  query: string,
+) {
+  const response = await githubRead(source, `/search/${resource}`, {
     q: query,
     per_page: "1",
   });
@@ -125,28 +176,30 @@ async function searchCount(resource: "issues" | "commits", query: string) {
 }
 
 export async function publicStats(
-  username: string,
+  source: PublicGitHubSource,
   options: {
     allCommits: boolean;
     year: number | undefined;
     showMerged: boolean;
   },
 ): Promise<{ stats: StatsData; unavailable: Set<string> }> {
-  const author = `author:${username}`;
+  const { username } = source;
+  const author = `author:${username} is:public`;
   const date =
     options.year === undefined
       ? `>=${new Date(Date.now() - 365 * DAY).toISOString().slice(0, 10)}`
       : `${options.year}-01-01..${options.year}-12-31`;
   const [repos, commits, prs, issues, merged] = await Promise.all([
-    publicRepositories(username),
+    publicRepositories(source),
     searchCount(
+      source,
       "commits",
       options.allCommits ? author : `${author} author-date:${date}`,
     ),
-    searchCount("issues", `${author} is:pr is:public`),
-    searchCount("issues", `${author} is:issue is:public`),
+    searchCount(source, "issues", `${author} is:pr`),
+    searchCount(source, "issues", `${author} is:issue`),
     options.showMerged
-      ? searchCount("issues", `${author} is:pr is:merged is:public`)
+      ? searchCount(source, "issues", `${author} is:pr is:merged`)
       : 0,
   ]);
 
@@ -197,8 +250,11 @@ export async function publicStats(
   };
 }
 
-async function repoLanguages(username: string, name: string) {
-  const response = await githubRead(`/repos/${username}/${name}/languages`);
+async function repoLanguages(source: PublicGitHubSource, name: string) {
+  const response = await githubRead(
+    source,
+    `/repos/${source.username}/${name}/languages`,
+  );
   const languages = record(await readJson(response));
   return Object.entries(languages)
     .map(
@@ -211,11 +267,11 @@ async function repoLanguages(username: string, name: string) {
 }
 
 export async function publicLanguages(
-  username: string,
+  source: PublicGitHubSource,
   sizeWeight: number,
   countWeight: number,
 ): Promise<TopLangData> {
-  const { repos } = await publicRepositories(username);
+  const { repos } = await publicRepositories(source);
   const sources = repos.filter(
     (repo) => repo["fork"] === false && typeof repo["language"] === "string",
   );
@@ -223,7 +279,7 @@ export async function publicLanguages(
   for (let offset = 0; offset < sources.length; offset += LANGUAGE_BATCH_SIZE) {
     const batch = sources.slice(offset, offset + LANGUAGE_BATCH_SIZE);
     const collected = await Promise.all(
-      batch.map(({ name }) => repoLanguages(username, name)),
+      batch.map(({ name }) => repoLanguages(source, name)),
     );
     for (const languages of collected) {
       for (const [name, size] of languages) {
@@ -248,10 +304,11 @@ export async function publicLanguages(
 }
 
 export async function publicRepo(
-  username: string,
+  source: PublicGitHubSource,
   name: string,
 ): Promise<RepositoryData> {
-  const response = await githubRead(`/repos/${username}/${name}`);
+  const { username } = source;
+  const response = await githubRead(source, `/repos/${username}/${name}`);
   if (response.status === 404 || response.status === 410) {
     await response.body?.cancel();
     throw new RequestError(404, "Repository unavailable.");

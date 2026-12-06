@@ -19,7 +19,7 @@ http://localhost:8787/api/top-langs?layout=compact&theme=tokyonight
 http://localhost:8787/api/pin?repo=stats-display&theme=tokyonight
 ```
 
-Kartu menggunakan API GitHub publik tanpa token. Stats menampilkan `N/A` untuk metrik yang belum tersedia. GitHub dapat menyimpan gambar README dalam cache lewat Camo. Hasil Wrangler lokal dan status pengujian Cloudflare Workers Free ada di [validasi](docs/validation.md). Instruksi build dan konfigurasi ada di [panduan deploy](docs/deploy.md).
+Kartu menggunakan API GitHub publik. Deploy dapat memakai fine-grained token baca publik ketika kuota tanpa autentikasi dari IP Cloudflare habis. Stats menampilkan `N/A` untuk metrik yang belum tersedia. GitHub dapat menyimpan gambar README dalam cache lewat Camo. Hasil uji dan konfigurasi token ada di [validasi](docs/validation.md) dan [panduan deploy](docs/deploy.md).
 
 ## Referensi upstream
 
