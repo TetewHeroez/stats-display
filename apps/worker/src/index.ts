@@ -72,6 +72,11 @@ async function publicSvg(
   }
 
   const card = parseOptions(route, url.searchParams, username);
+  const token = env.GITHUB_PUBLIC_READ_TOKEN?.trim();
+  const github = {
+    username,
+    token: token?.startsWith("github_pat_") ? token : undefined,
+  };
   const ttl = cacheDuration(env.STATS_CACHE_SECONDS);
   const storage = globalThis.caches as
     (CacheStorage & { default?: Cache }) | undefined;
@@ -79,6 +84,10 @@ async function publicSvg(
   const key = new URL(`/api/cache/public-v1/${username}/${route}`, url.origin);
   if (card.route === "stats") {
     key.searchParams.set("display_name", project.displayName);
+    key.searchParams.set(
+      "repositories_contributed_to",
+      github.token ? "public" : "unavailable",
+    );
   }
   for (const [name, value] of Object.entries(card.options)) {
     key.searchParams.set(name, JSON.stringify(value));
@@ -90,11 +99,6 @@ async function publicSvg(
     return hit;
   }
 
-  const token = env.GITHUB_PUBLIC_READ_TOKEN?.trim();
-  const github = {
-    username,
-    token: token?.startsWith("github_pat_") ? token : undefined,
-  };
   if (token && github.token === undefined) {
     console.warn("GitHub public read credentials must be fine-grained");
   }
@@ -107,6 +111,7 @@ async function publicSvg(
         displayName: project.displayName,
         allCommits: statsOptions.include_all_commits ?? false,
         year: statsOptions.commits_year,
+        showContributedRepositories: !statsOptions.hide?.includes("contribs"),
         showMerged:
           statsOptions.show?.some(
             (name) => name === "prs_merged" || name === "prs_merged_percentage",

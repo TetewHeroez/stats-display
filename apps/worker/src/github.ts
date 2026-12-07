@@ -12,6 +12,20 @@ const REPO_PAGE_SIZE = 30;
 const LANGUAGE_BATCH_SIZE = 4;
 const REPO_NAME = /^(?!\.{1,2}$)[\w.-]{1,100}$/;
 const DAY = 24 * 60 * 60 * 1000;
+const PUBLIC_CONTRIBUTED_REPOSITORIES = `
+  query PublicContributedRepositories($login: String!) {
+    user(login: $login) {
+      repositoriesContributedTo(
+        first: 1
+        privacy: PUBLIC
+        includeUserRepositories: false
+        contributionTypes: [COMMIT, ISSUE, PULL_REQUEST, REPOSITORY]
+      ) {
+        totalCount
+      }
+    }
+  }
+`;
 
 interface PublicGitHubSource {
   username: string;
@@ -175,6 +189,42 @@ async function searchCount(
   return count(data["total_count"]);
 }
 
+async function publicContributedRepositories(
+  source: PublicGitHubSource,
+): Promise<number | undefined> {
+  if (!source.token) {
+    return undefined;
+  }
+  try {
+    const response = await fetch(`${API_URL}/graphql`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${source.token}`,
+        "Content-Type": "application/json",
+        "User-Agent": "stats-display",
+      },
+      body: JSON.stringify({
+        query: PUBLIC_CONTRIBUTED_REPOSITORIES,
+        variables: { login: source.username },
+      }),
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      return undefined;
+    }
+    const result = record(await response.json());
+    if (Object.hasOwn(result, "errors")) {
+      return undefined;
+    }
+    const user = record(record(result["data"])["user"]);
+    return count(record(user["repositoriesContributedTo"])["totalCount"]);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function publicStats(
   source: PublicGitHubSource,
   options: {
@@ -182,6 +232,7 @@ export async function publicStats(
     allCommits: boolean;
     year: number | undefined;
     showMerged: boolean;
+    showContributedRepositories: boolean;
   },
 ): Promise<{ stats: StatsData; unavailable: Set<string> }> {
   const { username } = source;
@@ -190,22 +241,25 @@ export async function publicStats(
     options.year === undefined
       ? `>=${new Date(Date.now() - 365 * DAY).toISOString().slice(0, 10)}`
       : `${options.year}-01-01..${options.year}-12-31`;
-  const [repos, commits, prs, issues, merged] = await Promise.all([
-    publicRepositories(source),
-    searchCount(
-      source,
-      "commits",
-      options.allCommits ? author : `${author} author-date:${date}`,
-    ),
-    searchCount(source, "issues", `${author} is:pr`),
-    searchCount(source, "issues", `${author} is:issue`),
-    options.showMerged
-      ? searchCount(source, "issues", `${author} is:pr is:merged`)
-      : 0,
-  ]);
+  const [repos, commits, prs, issues, merged, contributedTo] =
+    await Promise.all([
+      publicRepositories(source),
+      searchCount(
+        source,
+        "commits",
+        options.allCommits ? author : `${author} author-date:${date}`,
+      ),
+      searchCount(source, "issues", `${author} is:pr`),
+      searchCount(source, "issues", `${author} is:issue`),
+      options.showMerged
+        ? searchCount(source, "issues", `${author} is:pr is:merged`)
+        : 0,
+      options.showContributedRepositories
+        ? publicContributedRepositories(source)
+        : undefined,
+    ]);
 
   const unavailable = new Set([
-    "contribs",
     "contributions",
     "all_time_contribs",
     "reviews",
@@ -215,6 +269,9 @@ export async function publicStats(
     "prs_reviewed",
     "issues_commented",
   ]);
+  if (contributedTo === undefined) {
+    unavailable.add("contribs");
+  }
   if (!repos.complete) {
     unavailable.add("stars");
   }
@@ -236,11 +293,11 @@ export async function publicStats(
       totalIssuesAuthored: issues,
       totalPRsMerged: merged,
       mergedPRsPercentage: prs ? (merged / prs) * 100 : 0,
+      contributedTo: contributedTo ?? 0,
       // These fields are unavailable from the selected public REST sources.
       totalReviews: 0,
       totalDiscussionsStarted: 0,
       totalDiscussionsAnswered: 0,
-      contributedTo: 0,
       allTimeContributedTo: 0,
       totalPRsCommented: 0,
       totalPRsReviewed: 0,

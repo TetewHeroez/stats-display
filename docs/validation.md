@@ -93,3 +93,9 @@ Perbaikan sudah diterapkan ke Worker yang sama. Worker mendukung secret fine-gra
 | `/api/pin`       |     634,4 ms |              440,5 ms |                5 ms |
 
 Waktu HTTP mencakup waktu sampai respons diterima klien. Sampel CPU berasal dari permintaan terpisah di Worker pada versi produksi yang sama. Kedua invokasi yang tercatat berstatus `ok`. Satu sampel Top Languages berada di atas acuan 10 ms Workers Free, sehingga pengukuran CPU yang representatif untuk ketiga kartu masih terbuka. `show=contributions` menampilkan `N/A`. [Batas Workers Free](https://developers.cloudflare.com/workers/platform/limits/)
+
+## Kartu publik di halaman awal
+
+7 Desember 2026 UTC. Chromium memverifikasi bahwa ketiga kartu pada halaman pemilihan dirender dari SVG publik Worker. Stats dan Top Languages memakai akun proyek, dan Repo Card menampilkan `stats-display`.
+
+Baris `Contributed to (last year)` berhasil menampilkan hitungan repositori publik dari GraphQL dengan binding token yang sama. Kartu Stats memakai satu subrequest GraphQL tambahan saat baris itu terlihat dan token tersedia. Sampel produksi untuk URL baru menunjukkan HTTP 200, outcome `ok`, dan CPU 4 ms. `show=contributions` masih menampilkan `N/A`. Lulus 42 tes Worker dan wizard serta sembilan SVG acuan. [Matriks izin](permissions-matrix.md)

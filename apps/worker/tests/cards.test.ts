@@ -27,6 +27,7 @@ const env = { GITHUB_USERNAME: "tetewheroez", ASSETS: { fetch: assetFetch } };
 
 const upstreamFetch = vi.fn<typeof fetch>();
 let expectedAuthorization: string | null;
+let contributedRepositoriesResponse: unknown;
 
 function request(path: string, method = "GET", publicToken?: string) {
   return worker.fetch(
@@ -43,6 +44,9 @@ function search(total: number) {
 beforeEach(() => {
   vi.clearAllMocks();
   expectedAuthorization = null;
+  contributedRepositoriesResponse = {
+    data: { user: { repositoriesContributedTo: { totalCount: 6 } } },
+  };
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   vi.stubGlobal("caches", undefined);
   vi.stubGlobal("fetch", upstreamFetch);
@@ -55,6 +59,22 @@ beforeEach(() => {
     expect(init?.redirect).toBe("manual");
 
     switch (url.pathname) {
+      case "/graphql": {
+        expect(init?.method).toBe("POST");
+        expect(expectedAuthorization).not.toBeNull();
+        if (typeof init?.body !== "string") {
+          throw new Error("Expected a JSON GraphQL request.");
+        }
+        const requestBody = JSON.parse(init.body) as {
+          query: string;
+          variables: { login: string };
+        };
+        expect(requestBody.variables.login).toBe("tetewheroez");
+        expect(requestBody.query).toContain("privacy: PUBLIC");
+        expect(requestBody.query).toContain("includeUserRepositories: false");
+        expect(requestBody.query).toContain("totalCount");
+        return Promise.resolve(Response.json(contributedRepositoriesResponse));
+      }
       case "/users/tetewheroez/repos":
         return Promise.resolve(
           Response.json([
@@ -123,6 +143,7 @@ describe("personal public Worker cards", () => {
       expect(statsSvg).toMatch(/data-testid="stars"\s*>24</);
       expect(statsSvg).toMatch(/data-testid="commits"\s*>78</);
       expect(statsSvg).toMatch(/data-testid="prs_merged"\s*>12</);
+      expect(statsSvg).toMatch(/data-testid="contribs"\s*>N\/A</);
       expect(statsSvg).toMatch(/data-testid="contributions"\s*>N\/A</);
       expect(statsSvg).not.toContain("Rank:");
       const languageSvg = await languages.text();
@@ -236,19 +257,39 @@ describe("personal public Worker cards", () => {
   it("uses the optional read token only for GitHub public data requests", async () => {
     const token = "github_pat_PUBLIC_READ_FIXTURE";
     expectedAuthorization = `Bearer ${token}`;
-    const results = await Promise.all([
+    const [stats, languages, pinned] = await Promise.all([
       request("/api?show=contributions", "GET", token),
       request("/api/top-langs", "GET", token),
       request("/api/pin?repo=stats-display", "GET", token),
     ]);
-    for (const response of results) {
+    for (const response of [stats, languages, pinned]) {
       expect(response.status).toBe(200);
-      expect(await response.text()).not.toContain(token);
     }
-    expect(upstreamFetch).toHaveBeenCalledTimes(7);
+    const statsSvg = await stats.text();
+    expect(statsSvg).not.toContain(token);
+    expect(statsSvg).toMatch(/data-testid="contribs"\s*>6</);
+    expect(statsSvg).toMatch(/data-testid="contributions"\s*>N\/A</);
+    expect(await languages.text()).not.toContain(token);
+    expect(await pinned.text()).not.toContain(token);
+    expect(upstreamFetch).toHaveBeenCalledTimes(8);
     const denied = await request("/api?username=another-account", "GET", token);
     expect(denied.status).toBe(400);
-    expect(upstreamFetch).toHaveBeenCalledTimes(7);
+    expect(upstreamFetch).toHaveBeenCalledTimes(8);
+  });
+
+  it("keeps the REST stats when GitHub rejects the optional repository count", async () => {
+    const token = "github_pat_PUBLIC_READ_FIXTURE";
+    expectedAuthorization = `Bearer ${token}`;
+    contributedRepositoriesResponse = {
+      data: { user: { repositoriesContributedTo: { totalCount: 6 } } },
+      errors: [{ message: "GRAPHQL_ERROR_FIXTURE" }],
+    };
+    const response = await request("/api", "GET", token);
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toMatch(/data-testid="commits"\s*>78</);
+    expect(body).toMatch(/data-testid="contribs"\s*>N\/A</);
+    expect(body).not.toContain("GRAPHQL_ERROR_FIXTURE");
   });
 
   it("leaves unsupported credentials out of the upstream request and logs", async () => {

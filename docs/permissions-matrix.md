@@ -26,4 +26,6 @@ Worker dapat memakai fine-grained personal access token dengan pemilik sumber da
 
 Pada 7 Desember 2026, ketiga rute menghasilkan SVG valid di deployment dengan binding token baca publik terpasang. Uji agregat privat masih tertunda. [Hasil verifikasi](validation.md#verifikasi-dengan-token-baca-publik)
 
+Baris `Contributed to (last year)` memakai `repositoriesContributedTo` di GraphQL dengan fine-grained token yang sama. Kueri menetapkan `privacy: PUBLIC` dan membaca `totalCount` untuk repositori pengguna lain sesuai setelan bawaan upstream. Kueri berhasil di deployment dengan secret baca publik yang sudah terpasang. [Autentikasi GraphQL](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql) · [Field User](https://docs.github.com/en/graphql/reference/users#user)
+
 Saat uji opt-in diizinkan, bandingkan kueri agregat untuk rentang yang identik melalui akses publik dan kandidat `read:user`. Verifikasi cakupan kalender sebelum memberi label cakupan. Periksa apakah kontribusi terbatas sudah tercakup di total kalender sebelum mempertimbangkan penjumlahan. Simpan hasil uji sebagai status dan cakupan metrik. Ambil hanya nilai agregat yang diperlukan renderer, serta verifikasi SVG, deskripsi aksesibilitas, pesan error, dan log dengan fixture yang sengaja memuat nama repo privat.
