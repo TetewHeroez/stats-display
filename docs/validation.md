@@ -80,4 +80,16 @@ Cache hit memakai SVG yang sudah dirender. Cache API Cloudflare berlaku per pusa
 
 Diagnostik internal mengonfirmasi REST GitHub merespons HTTP 403 dengan sisa kuota 0 untuk subrequest tanpa token. Permintaan Repo Card yang gagal memakai CPU 3 ms dan wall time 40 ms, dengan outcome `ok` pada log invokasi. Kuota REST tanpa autentikasi berlaku per IP. Angka CPU ini berlaku untuk permintaan yang berhenti sebelum berhasil membuat kartu. [Batas GitHub REST](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 
-Perbaikan sudah diterapkan ke Worker yang sama. Worker mendukung secret fine-grained `GITHUB_PUBLIC_READ_TOKEN` dengan akses **Public Repositories**. Kueri Search memakai `is:public`, dan kartu repo atau bahasa memeriksa visibilitas publik. SVG galat kuota mengikuti `Retry-After` atau waktu reset yang diberikan GitHub. Build serta 862 tes lulus, termasuk 24 tes Worker dan pemeriksaan format keluaran. Sembilan SVG acuan upstream juga cocok. Uji kartu live dengan autentikasi menunggu pengelola memasang secret. [Panduan deploy](deploy.md#token-github-untuk-kuota-rest-publik)
+Perbaikan sudah diterapkan ke Worker yang sama. Worker mendukung secret fine-grained `GITHUB_PUBLIC_READ_TOKEN` dengan akses **Public Repositories**. Kueri Search memakai `is:public`, dan kartu repo atau bahasa memeriksa visibilitas publik. SVG galat kuota mengikuti `Retry-After` atau waktu reset yang diberikan GitHub. Build serta 862 tes lulus, termasuk 24 tes Worker dan pemeriksaan format keluaran. Sembilan SVG acuan upstream juga cocok. [Panduan deploy](deploy.md#token-github-untuk-kuota-rest-publik)
+
+## Verifikasi dengan token baca publik
+
+7 Desember 2026 UTC. Binding `GITHUB_PUBLIC_READ_TOKEN` terpasang pada versi produksi setelah entri lama dengan nama keliru dihapus. Ketiga URL uji baru menampilkan kartu SVG valid dengan HTTP 200. Chromium membuka Top Languages di wizard, memperoleh SVG live, dan menyalin Markdown dengan akun, tema, dan origin yang benar.
+
+| Rute             | HTTP pertama | Ulangan URL yang sama | Sampel CPU produksi |
+| ---------------- | -----------: | --------------------: | ------------------: |
+| `/api`           |     760,5 ms |               75,6 ms |      Belum tercatat |
+| `/api/top-langs` |   2.712,5 ms |               93,4 ms |               11 ms |
+| `/api/pin`       |     634,4 ms |              440,5 ms |                5 ms |
+
+Waktu HTTP mencakup waktu sampai respons diterima klien. Sampel CPU berasal dari permintaan terpisah di Worker pada versi produksi yang sama. Kedua invokasi yang tercatat berstatus `ok`. Satu sampel Top Languages berada di atas acuan 10 ms Workers Free, sehingga pengukuran CPU yang representatif untuk ketiga kartu masih terbuka. `show=contributions` menampilkan `N/A`. [Batas Workers Free](https://developers.cloudflare.com/workers/platform/limits/)
