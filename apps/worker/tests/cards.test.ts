@@ -420,6 +420,59 @@ describe("personal public Worker cards", () => {
     expect(waitUntil).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["default", "151515", "fb8c00", "fb8c00", "fb8c00", "464646", "e4e2e2"],
+    ["dark_github", "ffffff", "ffffff", "39d353", "1f6feb", "39d353", "39d353"],
+    [
+      "light_github",
+      "39d353",
+      "24292f",
+      "39d353",
+      "39d353",
+      "1f6feb",
+      "39d353",
+    ],
+    [
+      "catppuccin_mocha",
+      "cdd6f4",
+      "cba6f7",
+      "94e2d5",
+      "94e2d5",
+      "bac2de",
+      "e4e2e2",
+    ],
+  ])(
+    "matches the reference Streak palette for %s",
+    async (theme, value, label, ring, fire, date, divider) => {
+      const response = await request(`/api/streak?theme=${theme}&year=2025`);
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(body).toContain(`.streak-value { fill: #${value}; }`);
+      expect(body).toContain(`.streak-current-label { fill: #${label}; }`);
+      expect(body).toContain(`.streak-ring { stroke: #${ring}; }`);
+      expect(body).toContain(`.streak-flame { fill: #${fire}; }`);
+      expect(body).toContain(`.streak-date { fill: #${date}; }`);
+      expect(body).toContain(`.streak-divider { stroke: #${divider}; }`);
+    },
+  );
+
+  it("preserves the Streak palette in Combined with an adaptive theme and custom ring", async () => {
+    const response = await request(
+      "/api/combined?year=2025&theme_light=light_github&theme_dark=dark_github&ring_color_dark=ff7700",
+    );
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain(".streak-value { fill: #39d353; }");
+    expect(body).toContain(".streak-label { fill: #24292f; }");
+    expect(body).toContain(".streak-ring { stroke: #39d353; }");
+    const dark = body.slice(
+      body.indexOf("@media (prefers-color-scheme: dark)"),
+    );
+    expect(dark).toContain(".streak-value { fill: #ffffff; }");
+    expect(dark).toContain(".streak-ring { stroke: #ff7700; }");
+    expect(dark).toContain(".streak-flame { fill: #ff7700; }");
+  });
+
   it("combines self-contained, themed SVGs in two rows", async () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 0, 2));
     const response = await request("/api/combined?theme=tokyonight&year=2026");
@@ -448,6 +501,7 @@ describe("personal public Worker cards", () => {
     );
     expect(body).toContain('data-testid="total-contributions">1<');
     expect(body).toContain('transform="translate(344,0)"');
+    expect(body).toContain('mask="url(#streak-flame-cutout)"');
     expect(body).toContain("@keyframes draw-streak-ring");
     expect(body).toContain("prefers-reduced-motion: no-preference");
     expect(svgs.every((svg) => svg.includes("#1a1b27"))).toBe(true);

@@ -155,7 +155,7 @@ async function publicSvg(
     (CacheStorage & { default?: Cache }) | undefined;
   const cache = ttl > 0 ? storage?.default : undefined;
   const cacheVersion =
-    route === "combined" || route === "streak" ? "public-v3" : "public-v1";
+    route === "combined" || route === "streak" ? "public-v4" : "public-v1";
   const key = new URL(
     `/api/cache/${cacheVersion}/${username}/${route}`,
     url.origin,

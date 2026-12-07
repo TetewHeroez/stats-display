@@ -261,7 +261,7 @@ const extractLightDarkColors = (
   );
 
 /**
- * Returns resolved colors for both light and dark mode given all input params.
+ * Resolves each color mode from the effective theme and color inputs.
  *
  * Each mode resolves independently, then runs the normal `getCardColors` precedence
  * (explicit color -> theme color -> default theme):
@@ -274,11 +274,13 @@ const extractLightDarkColors = (
  * When no `_light` / `_dark` param is provided at all, `darkColors` is `null` and the caller emits no dark-mode block.
  *
  * @param params Raw query params, containing both general and `_light`/`_dark` suffixed colors and themes.
- * @returns `{ lightColors, darkColors }`, resolved colors for both light and dark mode
+ * @param resolve Resolves the colors for one mode.
+ * @returns Resolved colors for both light and dark mode.
  */
-const getLightDarkColors = (
+const resolveColorModes = <T>(
   params: ColorParams,
-): { lightColors: CardColors; darkColors: CardColors | null } => {
+  resolve: (input: ColorInput) => T,
+): { lightColors: T; darkColors: T | null } => {
   const lightOverrides = extractLightDarkColors(params, "_light");
   const darkOverrides = extractLightDarkColors(params, "_dark");
 
@@ -287,17 +289,20 @@ const getLightDarkColors = (
     Object.values(darkOverrides).some((v) => v !== undefined);
 
   if (!hasModeOverrides) {
-    return { lightColors: getCardColors(params), darkColors: null };
+    return { lightColors: resolve(params), darkColors: null };
   }
 
   const defined = (obj: ColorInput): ColorInput =>
     Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 
   return {
-    lightColors: getCardColors({ ...params, ...defined(lightOverrides) }),
-    darkColors: getCardColors({ ...params, ...defined(darkOverrides) }),
+    lightColors: resolve({ ...params, ...defined(lightOverrides) }),
+    darkColors: resolve({ ...params, ...defined(darkOverrides) }),
   };
 };
+
+const getLightDarkColors = (params: ColorParams) =>
+  resolveColorModes(params, getCardColors);
 
 type ColorParams = ColorInput & LightDarkColorParams;
 
@@ -351,6 +356,7 @@ export type { ColorParams };
 export {
   getCardColors,
   getLightDarkColors,
+  resolveColorModes,
   findInvalidColor,
   findInvalidColorParam,
   pickColorParams,

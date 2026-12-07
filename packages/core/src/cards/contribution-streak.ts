@@ -1,7 +1,7 @@
 import { Card } from "../common/Card.js";
-import { getLightDarkColors } from "../common/color.js";
-import type { CardColors } from "../common/color.js";
+import { resolveColorModes } from "../common/color.js";
 import { encodeHTML } from "../common/html.js";
+import { getStreakColors } from "../themes/streak.js";
 
 import type { CardOptions, CommonCardOptions } from "./options.js";
 
@@ -60,19 +60,31 @@ function formatCount(value: number): string {
 }
 
 const palette = ({
-  titleColor,
-  textColor,
-  iconColor,
+  sideNumber,
+  sideLabel,
+  currentNumber,
+  currentLabel,
+  date,
   ringColor,
-  borderColor,
-}: CardColors) => `
-  .streak-value, .streak-label { fill: ${titleColor}; }
-  .streak-date { fill: ${textColor}; }
-  .streak-current { fill: ${iconColor}; }
+  fire,
+  divider,
+}: ReturnType<typeof getStreakColors>) => `
+  .streak-value { fill: ${sideNumber}; }
+  .streak-label { fill: ${sideLabel}; }
+  .streak-current-value { fill: ${currentNumber}; }
+  .streak-current-label { fill: ${currentLabel}; }
+  .streak-date { fill: ${date}; }
   .streak-ring { stroke: ${ringColor}; }
-  .streak-flame { fill: ${ringColor}; }
-  .streak-divider { stroke: ${borderColor}; }
+  .streak-flame { fill: ${fire}; }
+  .streak-divider { stroke: ${divider}; }
 `;
+
+// Flame silhouette from Streak Stats by Jonah Lawrence (MIT, see LICENSE).
+const flamePath = `M1.5 0.67 C1.5 0.67 2.24 3.32 2.24 5.47 C2.24 7.53 0.89 9.2 -1.17 9.2
+  C-3.23 9.2 -4.79 7.53 -4.79 5.47 L-4.76 5.11 C-6.78 7.51 -8 10.62 -8 13.99
+  C-8 18.41 -4.42 22 0 22 C4.42 22 8 18.41 8 13.99 C8 8.6 5.41 3.79 1.5 0.67 Z
+  M-0.29 19 C-2.07 19 -3.51 17.6 -3.51 15.86 C-3.51 14.24 -2.46 13.1 -0.7 12.74
+  C1.07 12.38 2.9 11.53 3.92 10.16 C4.31 11.45 4.51 12.81 4.51 14.2 C4.51 16.85 2.36 19 -0.29 19 Z`;
 
 const ringAnimation = `
   @media (prefers-reduced-motion: no-preference) {
@@ -93,7 +105,10 @@ export function renderContributionStreak(
     CommonCardOptions & { card_width: number; disable_animations: boolean }
   > = {},
 ): string {
-  const { lightColors, darkColors } = getLightDarkColors(options);
+  const { lightColors, darkColors } = resolveColorModes(
+    options,
+    getStreakColors,
+  );
   const currentLabel = streak.isCurrent ? "Current Streak" : "Year-end Streak";
   const width = options.card_width ?? 495;
   const column = width / 3;
@@ -113,16 +128,16 @@ export function renderContributionStreak(
     desc: `${formatCount(streak.total)} contributions visible on the GitHub profile. ${currentLabel}: ${streak.current?.days ?? 0} days. Longest streak: ${streak.longest?.days ?? 0} days.`,
   });
   card.setCSS({
-    light: (colors) => `
+    light: () => `
       .streak-metrics { text-anchor: middle; font-family: 'Segoe UI', Ubuntu, sans-serif; }
       .streak-value { font-size: 28px; font-weight: 700; }
       .streak-label { font-size: 14px; }
-      .streak-date { font-size: 11px; }
-      .streak-divider { stroke-opacity: 0.55; }
-      ${palette(colors)}
+      .streak-current-label { font-weight: 700; }
+      .streak-date { font-size: 12px; }
+      ${palette(lightColors)}
       ${options.disable_animations ? "" : ringAnimation}
     `,
-    dark: palette,
+    dark: () => (darkColors ? palette(darkColors) : ""),
   });
 
   const currentYear = streak.isCurrent
@@ -140,23 +155,31 @@ export function renderContributionStreak(
 
   return card.render(`
     <g class="streak-metrics">
-      <path class="streak-divider" d="M${column} 2v144 M${column * 2} 2v144"/>
+      <path class="streak-divider" d="M${column} 3v142 M${column * 2} 3v142"
+        stroke-linecap="square" vector-effect="non-scaling-stroke"/>
       <g transform="translate(${column / 2},0)">
-        <text class="streak-value" y="54" data-testid="total-contributions">${formatCount(streak.total)}</text>
-        <text class="streak-label" y="90">Total Contributions</text>
-        <text class="streak-date" y="120">${encodeHTML(range)}</text>
+        <text class="streak-value" y="55" data-testid="total-contributions">${formatCount(streak.total)}</text>
+        <text class="streak-label" y="91">Total Contributions</text>
+        <text class="streak-date" y="121">${encodeHTML(range)}</text>
       </g>
       <g transform="translate(${width / 2},0)">
-        <path class="streak-ring" stroke-width="4.5" stroke-linecap="round" pathLength="1" d="M13 6 A40 40 0 1 1 -13 6"/>
-        <path class="streak-flame" d="M0-6c1 5-2 7-4 9-1-1-1-3-1-4-4 4-5 7-3 11 1 3 4 5 8 5s8-4 8-8c0-5-3-10-8-13Zm1 18c-3 0-4-2-3-4 1-2 3-3 4-5 0 2 3 4 2 6 0 2-1 3-3 3Z"/>
-        <text class="streak-value streak-current" y="54" data-testid="current-streak">${formatCount(streak.current?.days ?? 0)}</text>
-        <text class="streak-label streak-current" y="113">${currentLabel}</text>
-        <text class="streak-date" y="139">${encodeHTML(current)}</text>
+        <defs>
+          <mask id="streak-flame-cutout" maskUnits="userSpaceOnUse" x="-43" y="3" width="86" height="86">
+            <rect x="-43" y="3" width="86" height="86" fill="white"/>
+            <ellipse cx="0" cy="7" rx="13" ry="18" fill="black"/>
+          </mask>
+        </defs>
+        <path class="streak-ring" stroke-width="5" pathLength="1" mask="url(#streak-flame-cutout)"
+          d="M0 6a40 40 0 1 1 0 80a40 40 0 1 1 0-80"/>
+        <path class="streak-flame" transform="translate(0,-5.5)" d="${flamePath}"/>
+        <text class="streak-value streak-current-value" y="55" data-testid="current-streak">${formatCount(streak.current?.days ?? 0)}</text>
+        <text class="streak-label streak-current-label" y="115">${currentLabel}</text>
+        <text class="streak-date" y="141">${encodeHTML(current)}</text>
       </g>
       <g transform="translate(${width - column / 2},0)">
-        <text class="streak-value" y="54" data-testid="longest-streak">${formatCount(streak.longest?.days ?? 0)}</text>
-        <text class="streak-label" y="90">Longest Streak</text>
-        <text class="streak-date" y="120">${encodeHTML(longest)}</text>
+        <text class="streak-value" y="55" data-testid="longest-streak">${formatCount(streak.longest?.days ?? 0)}</text>
+        <text class="streak-label" y="91">Longest Streak</text>
+        <text class="streak-date" y="121">${encodeHTML(longest)}</text>
       </g>
     </g>
   `);

@@ -111,3 +111,9 @@ Worker memakai loopback untuk render tiap panel Combined. Streak membaca satu ka
 ## Animasi cincin Streak
 
 7 Desember 2026 UTC. Chromium menguji versi Worker `392d9419-b742-4cde-990b-f33600f94364`. Saat Streak dan Combined dimuat melalui `<img>`, piksel cincin terlihat bertambah searah jarum jam dalam tiga cuplikan waktu. Kedua SVG juga lulus uji `disable_animations=true` lewat gambar dan **Reduce Motion** saat dibuka langsung. Wizard menampilkan animasi sesuai pilihan pengguna, menyalin Markdown, dan menghasilkan PNG dengan cincin penuh. Typecheck, lint, 52 tes Worker dan wizard, serta sembilan SVG acuan lulus.
+
+## Palet dan ornamen Streak
+
+7 Desember 2026 UTC. Pemeriksaan terhadap definisi tema DenverCoder1 pada commit `f7d79a7afc4ed21c0911460494045536d61ee58a` mencocokkan 10 peran warna untuk 76 nama tema stats-display. Chromium memeriksa bentuk ikon api, celah cincin, label tebal pada streak saat ini, tanggal 12 px, serta mode terang dan gelap. [Definisi palet referensi](https://github.com/DenverCoder1/github-readme-streak-stats/blob/f7d79a7afc4ed21c0911460494045536d61ee58a/src/themes.php)
+
+Versi Worker `f9ae6e29-3f12-4af3-9303-3bb5cbe8150b` menghasilkan SVG valid HTTP 200 untuk lima jenis kartu, termasuk Combined Catppuccin Mocha. Sampel HTTP Streak memerlukan 525–897 ms dan Combined 2.834 ms dari klien. Tail belum merekam sampel CPU untuk versi ini. Uji Chromium pada Streak dan Combined GitHub Dark memverifikasi api biru, cincin hijau yang mengisi searah jarum jam, serta cincin penuh pada PNG. Pemilih tema dan Copy Markdown juga lulus. Typecheck, lint, 89 tes terkait, dan sembilan SVG acuan lulus.
