@@ -119,6 +119,7 @@ describe("personal public Worker cards", () => {
         expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
       }
       const statsSvg = await stats.text();
+      expect(statsSvg).toMatch(/<title[^>]*>TetewHeroez/);
       expect(statsSvg).toMatch(/data-testid="stars"\s*>24</);
       expect(statsSvg).toMatch(/data-testid="commits"\s*>78</);
       expect(statsSvg).toMatch(/data-testid="prs_merged"\s*>12</);

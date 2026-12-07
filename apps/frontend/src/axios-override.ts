@@ -8,7 +8,7 @@ import {
   DEMO_WAKATIME_USER,
   HOST,
 } from "./constants";
-import { PERSONAL_MODE } from "./personal";
+import { PERSONAL_DISPLAY_NAME, PERSONAL_MODE } from "./personal";
 import additionalUserStars from "./wizard/mockData/additional_user_stars.json" with { type: "json" };
 import commentedIssues from "./wizard/mockData/commented_issues.json" with { type: "json" };
 import commentedPrs from "./wizard/mockData/commented_prs.json" with { type: "json" };
@@ -22,6 +22,16 @@ import reviewedPrs from "./wizard/mockData/reviewed_prs.json" with { type: "json
 import topLanguages from "./wizard/mockData/top_languages.json" with { type: "json" };
 import userStats from "./wizard/mockData/user_stats.json" with { type: "json" };
 import wakatimeProxy from "./wizard/mockData/wakatime_proxy.json" with { type: "json" };
+
+const previewUserStats = PERSONAL_MODE
+  ? {
+      ...userStats,
+      data: {
+        ...userStats.data,
+        user: { ...userStats.data.user, name: PERSONAL_DISPLAY_NAME },
+      },
+    }
+  : userStats;
 
 const cachedAxios = setupCache(axios, {
   // Cache for 30 minutes
@@ -94,7 +104,7 @@ axios.defaults.adapter = async (config) => {
     params.query?.includes("query userInfo(") &&
     params.variables?.login === DEMO_USER
   ) {
-    return createMockResponse(userStats, config);
+    return createMockResponse(previewUserStats, config);
   }
 
   if (

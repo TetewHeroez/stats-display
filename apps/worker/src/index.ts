@@ -77,6 +77,9 @@ async function publicSvg(
     (CacheStorage & { default?: Cache }) | undefined;
   const cache = ttl > 0 ? storage?.default : undefined;
   const key = new URL(`/api/cache/public-v1/${username}/${route}`, url.origin);
+  if (card.route === "stats") {
+    key.searchParams.set("display_name", project.displayName);
+  }
   for (const [name, value] of Object.entries(card.options)) {
     key.searchParams.set(name, JSON.stringify(value));
   }
@@ -101,6 +104,7 @@ async function publicSvg(
     case "stats": {
       const statsOptions = card.options;
       const { stats, unavailable } = await publicStats(github, {
+        displayName: project.displayName,
         allCommits: statsOptions.include_all_commits ?? false,
         year: statsOptions.commits_year,
         showMerged:

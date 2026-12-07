@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from "uuid";
 
 import { DEMO_USER } from "../../constants";
 import {
+  PERSONAL_DISPLAY_NAME,
   PERSONAL_MODE,
   PERSONAL_USERNAME,
   PUBLIC_PIN_REPOSITORIES,
@@ -240,7 +241,7 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
               {PERSONAL_MODE && stage !== 4 && (
                 <p className="mt-2">
                   Theme and layout previews use sample data. Finished cards use
-                  public data for <strong>{userId}</strong>.
+                  public data for <strong>{PERSONAL_DISPLAY_NAME}</strong>.
                 </p>
               )}
             </div>

@@ -178,6 +178,7 @@ async function searchCount(
 export async function publicStats(
   source: PublicGitHubSource,
   options: {
+    displayName: string;
     allCommits: boolean;
     year: number | undefined;
     showMerged: boolean;
@@ -223,7 +224,7 @@ export async function publicStats(
   return {
     unavailable,
     stats: {
-      name: username,
+      name: options.displayName,
       totalStars: repos.repos.reduce(
         (sum, repo) => sum + count(repo["stargazers_count"]),
         0,
