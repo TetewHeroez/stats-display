@@ -32,7 +32,7 @@ Implementasi awal untuk data privat diarahkan ke total agregat di baris yang sud
 
 ## Cakupan port publik
 
-Fase 1 memakai renderer dan tema yang sama di `/api`, `/api/stats`, `/api/top-langs`, dan `/api/pin`. Wizard untuk Worker memakai akun tetap dan satu pilihan Repo Card dari allowlist. Preview pilihan tampilan memakai data contoh. Preview akhir dan URL Markdown memakai rute Worker.
+Fase 1 memakai renderer dan tema yang sama di `/api`, `/api/stats`, `/api/top-langs`, dan `/api/pin`. Wizard untuk Worker memakai akun tetap dan satu pilihan Repo Card dari allowlist. Kartu di halaman pemilihan dan preview akhir memakai data publik dari rute Worker. Preview kustomisasi dan tema memakai data contoh. URL Markdown menunjuk ke rute Worker.
 
 | Rute          | Data fase ini                                                                                          | Batas kompatibilitas                                                                                                                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

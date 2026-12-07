@@ -240,8 +240,10 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
               )}
               {PERSONAL_MODE && stage !== 4 && (
                 <p className="mt-2">
-                  Theme and layout previews use sample data. Finished cards use
-                  public data for <strong>{PERSONAL_DISPLAY_NAME}</strong>.
+                  {stage === 1
+                    ? "Public GitHub data for "
+                    : "Theme and layout previews use sample data. Finished cards use public data for "}
+                  <strong>{PERSONAL_DISPLAY_NAME}</strong>.
                 </p>
               )}
             </div>

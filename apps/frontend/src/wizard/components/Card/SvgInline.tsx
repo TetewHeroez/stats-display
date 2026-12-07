@@ -79,7 +79,7 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
         return;
       }
 
-      if (PERSONAL_MODE && stage === 4) {
+      if (PERSONAL_MODE && (stage === 1 || stage === 4)) {
         const response = await fetch(url, {
           redirect: "error",
           credentials: "omit",
