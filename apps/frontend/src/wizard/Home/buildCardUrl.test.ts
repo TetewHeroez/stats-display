@@ -71,6 +71,20 @@ describe("buildCardUrl", () => {
     );
   });
 
+  it.each([CardType.STREAK, CardType.COMBINED])(
+    "writes the animation preference for %s",
+    (card) => {
+      const result = buildCardUrl(USER_ID, card, {
+        ...baseOptions,
+        contributionYear: 2025,
+        enableAnimations: false,
+      });
+      expect(result.toString()).toBe(
+        `/${card}?year=2025&disable_animations=true`,
+      );
+    },
+  );
+
   it("builds pin suffix using userId not selectedUserId", () => {
     const result = buildCardUrl(USER_ID, CardType.PIN, {
       ...baseOptions,

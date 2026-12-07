@@ -15,7 +15,12 @@ export async function downloadSvgAsPng(
   const width = svg.width.baseVal.value || svg.viewBox.baseVal.width;
   const height = svg.height.baseVal.value || svg.viewBox.baseVal.height;
 
-  const source = new XMLSerializer().serializeToString(svg);
+  const snapshot = svg.cloneNode(true) as SVGSVGElement;
+  const still = svg.ownerDocument.createElementNS(svg.namespaceURI, "style");
+  still.textContent =
+    "* { animation-duration: 0s !important; animation-delay: 0s !important; }";
+  snapshot.append(still);
+  const source = new XMLSerializer().serializeToString(snapshot);
   const image = new Image(width, height);
 
   await new Promise<void>((resolve, reject) => {

@@ -53,6 +53,8 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
   const dispatch = useDispatch();
 
   const [selectedCard, setSelectedCard] = useState<CardType>(CardType.STATS);
+  const hasStreak =
+    selectedCard === CardType.STREAK || selectedCard === CardType.COMBINED;
 
   // for stages two and three
   const [cardOptions, setCardOptions] = useState(() =>
@@ -241,10 +243,7 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
               )}
               {PERSONAL_MODE && stage !== 4 && (
                 <p className="mt-2">
-                  {stage === 1 ||
-                  (stage === 2 &&
-                    (selectedCard === CardType.STREAK ||
-                      selectedCard === CardType.COMBINED))
+                  {stage === 1 || (stage === 2 && hasStreak)
                     ? "Public GitHub data for "
                     : "This preview uses sample data. Finished cards use public GitHub data for "}
                   <strong>{PERSONAL_DISPLAY_NAME}</strong>.
@@ -292,6 +291,7 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
               alt={cardDescriptor.alt}
               theme={theme}
               card={themeBuilder}
+              animatePreview={hasStreak}
               guestHint={
                 PERSONAL_MODE
                   ? "GitHub may cache the image in your README."

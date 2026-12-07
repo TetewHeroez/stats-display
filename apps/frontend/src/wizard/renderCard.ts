@@ -58,6 +58,7 @@ export async function renderCard(url: string): Promise<ApiResult> {
       {
         ...pickColorParams(params),
         ...(pathname === "/api/combined" ? combinedCardDefaults.streak : {}),
+        disable_animations: params["disable_animations"] === "true",
       },
     );
     if (pathname === "/api/streak") {

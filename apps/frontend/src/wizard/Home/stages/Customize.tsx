@@ -465,16 +465,14 @@ export function CustomizeStage({
             max={3}
           />
         )}
-        {!hasStreak && (
-          <CheckboxSection
-            title="Enable Animations?"
-            question="enable animations?"
-            checked={enableAnimations}
-            onCheckedChange={(checked) => {
-              onOptionChange("enableAnimations", checked);
-            }}
-          />
-        )}
+        <CheckboxSection
+          title="Enable Animations?"
+          question="Enable animations?"
+          checked={enableAnimations}
+          onCheckedChange={(checked) => {
+            onOptionChange("enableAnimations", checked);
+          }}
+        />
         <div className="pl-10 pr-10">
           For more customization options check the{" "}
           <LinkExternal

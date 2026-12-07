@@ -35,8 +35,8 @@ function padHeight(svg: string, width: number, height: number): string {
   );
 }
 
-// Embedding only the generated SVGs keeps each card's styles, gradient IDs,
-// and clipping paths local to that card even when the result is in a README.
+// The two static images keep their styles and IDs local. Place Streak in the
+// outer SVG's animation timeline so the ring can play in an embedded image.
 export function renderCombinedCard(
   displayName: string,
   cards: { stats: string; languages: string; streak: string },
@@ -53,9 +53,13 @@ export function renderCombinedCard(
     ".stat[data-testid] { transform: translateX(12px); }</style>",
   );
   const languageMarkup = padHeight(cards.languages, languages.width, rowHeight);
+  const streakMarkup = cards.streak.replace(
+    /^\s*<svg\b/,
+    `<svg data-card="streak" x="0" y="${secondRow}"`,
+  );
 
   const image = (
-    name: keyof typeof cards,
+    name: "stats" | "languages",
     svg: string,
     {
       x,
@@ -71,6 +75,6 @@ export function renderCombinedCard(
     <desc id="combined-desc">GitHub Stats and Top Languages on the first row. Contribution Streak below.</desc>
     ${image("stats", statsMarkup, { x: 0, y: 0, width: stats.width, height: rowHeight })}
     ${image("languages", languageMarkup, { x: stats.width + GAP, y: 0, width: languages.width, height: rowHeight })}
-    ${image("streak", cards.streak, { x: 0, y: secondRow, ...streak })}
+    ${streakMarkup}
   </svg>`;
 }

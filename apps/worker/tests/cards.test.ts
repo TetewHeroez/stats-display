@@ -390,6 +390,7 @@ describe("personal public Worker cards", () => {
     expect(body).toContain('data-testid="total-contributions">9<');
     expect(body).toContain('data-testid="current-streak">3<');
     expect(body).toContain('data-testid="longest-streak">3<');
+    expect(body).toContain("@keyframes draw-streak-ring");
     expect(body).not.toContain("PRIVATE_REPOSITORY_FIXTURE");
     expect(body).not.toContain("2025-12-31");
     expect(body).not.toContain(token);
@@ -435,7 +436,6 @@ describe("personal public Worker cards", () => {
     expect(children.map((child) => child.slice(1, 6))).toEqual([
       ["stats", "0", "0", "340", "195"],
       ["languages", "348", "0", "340", "195"],
-      ["streak", "0", "203", "688", "195"],
     ]);
     const svgs = children.map(([, , , , , , data]) =>
       decodeURIComponent(data ?? ""),
@@ -443,11 +443,32 @@ describe("personal public Worker cards", () => {
     expect(svgs[0]).toContain("TetewHeroez");
     expect(svgs[1]).toContain("Most Used Languages");
     expect(svgs[1]).toContain('viewBox="0 0 340 195"');
-    expect(svgs[2]).toContain('data-testid="total-contributions">1<');
-    expect(svgs[2]).toContain('transform="translate(344,0)"');
+    expect(body).toMatch(
+      /<svg data-card="streak" x="0" y="203"\s+width="688"\s+height="195"/,
+    );
+    expect(body).toContain('data-testid="total-contributions">1<');
+    expect(body).toContain('transform="translate(344,0)"');
+    expect(body).toContain("@keyframes draw-streak-ring");
+    expect(body).toContain("prefers-reduced-motion: no-preference");
     expect(svgs.every((svg) => svg.includes("#1a1b27"))).toBe(true);
-    expect(svgs.join("")).not.toContain("PRIVATE_REPOSITORY_FIXTURE");
+    expect([body, ...svgs].join("")).not.toContain(
+      "PRIVATE_REPOSITORY_FIXTURE",
+    );
   });
+
+  it.each(["/api/streak", "/api/combined"])(
+    "renders %s with a complete ring when animation is disabled",
+    async (path) => {
+      vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 0, 2));
+      const response = await request(
+        `${path}?year=2026&disable_animations=true`,
+      );
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(body).toContain('class="streak-ring"');
+      expect(body).not.toContain("draw-streak-ring");
+    },
+  );
 
   it("leaves unsupported credentials out of the upstream request and logs", async () => {
     const response = await request(

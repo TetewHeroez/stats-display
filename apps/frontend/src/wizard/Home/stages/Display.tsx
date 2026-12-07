@@ -28,6 +28,7 @@ interface DisplayStageProps {
   alt?: string | undefined;
   theme: string;
   card: CardUrlBuilder;
+  animatePreview: boolean;
   guestHint: string | null;
 }
 
@@ -37,6 +38,7 @@ export function DisplayStage({
   alt = "GitHub Stats",
   theme,
   card,
+  animatePreview,
   guestHint,
 }: DisplayStageProps): JSX.Element {
   const isDark = useIsDarkTheme();
@@ -108,7 +110,7 @@ export function DisplayStage({
           style={{ background: getCardThemeBackdrop(theme, isDark) }}
         >
           <CardImage
-            card={card.disableAnimations()}
+            card={animatePreview ? card : card.disableAnimations()}
             stage={4}
             className="flex justify-center"
             ref={previewRef}

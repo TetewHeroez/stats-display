@@ -106,7 +106,7 @@ export function buildCardUrl(
       if (selectedCard === CardType.COMBINED && langsCount) {
         url = url.langsCount(langsCount);
       }
-      return url;
+      return enableAnimations ? url : url.disableAnimations();
     }
 
     case CardType.PIN: {

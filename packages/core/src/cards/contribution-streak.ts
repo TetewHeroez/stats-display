@@ -74,6 +74,19 @@ const palette = ({
   .streak-divider { stroke: ${borderColor}; }
 `;
 
+const ringAnimation = `
+  @media (prefers-reduced-motion: no-preference) {
+    .streak-ring {
+      stroke-dasharray: 1;
+      animation: draw-streak-ring 1.1s ease-out both;
+    }
+    @keyframes draw-streak-ring {
+      from { stroke-dashoffset: 1; }
+      to { stroke-dashoffset: 0; }
+    }
+  }
+`;
+
 export function renderContributionStreak(
   streak: ContributionStreak,
   options: CardOptions<
@@ -107,6 +120,7 @@ export function renderContributionStreak(
       .streak-date { font-size: 11px; }
       .streak-divider { stroke-opacity: 0.55; }
       ${palette(colors)}
+      ${options.disable_animations ? "" : ringAnimation}
     `,
     dark: palette,
   });
@@ -133,7 +147,7 @@ export function renderContributionStreak(
         <text class="streak-date" y="120">${encodeHTML(range)}</text>
       </g>
       <g transform="translate(${width / 2},0)">
-        <path class="streak-ring" stroke-width="4.5" d="M-13 6a40 40 0 1 0 26 0"/>
+        <path class="streak-ring" stroke-width="4.5" stroke-linecap="round" pathLength="1" d="M13 6 A40 40 0 1 1 -13 6"/>
         <path class="streak-flame" d="M0-6c1 5-2 7-4 9-1-1-1-3-1-4-4 4-5 7-3 11 1 3 4 5 8 5s8-4 8-8c0-5-3-10-8-13Zm1 18c-3 0-4-2-3-4 1-2 3-3 4-5 0 2 3 4 2 6 0 2-1 3-3 3Z"/>
         <text class="streak-value streak-current" y="54" data-testid="current-streak">${formatCount(streak.current?.days ?? 0)}</text>
         <text class="streak-label streak-current" y="113">${currentLabel}</text>

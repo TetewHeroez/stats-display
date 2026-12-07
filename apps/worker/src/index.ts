@@ -127,7 +127,6 @@ async function combinedSvg(
     load("/api/streak", {
       ...style,
       ...combinedCardDefaults.streak,
-      disable_animations: undefined,
       year,
     }),
   ]);
@@ -155,7 +154,8 @@ async function publicSvg(
   const storage = globalThis.caches as
     (CacheStorage & { default?: Cache }) | undefined;
   const cache = ttl > 0 ? storage?.default : undefined;
-  const cacheVersion = route === "combined" ? "public-v2" : "public-v1";
+  const cacheVersion =
+    route === "combined" || route === "streak" ? "public-v3" : "public-v1";
   const key = new URL(
     `/api/cache/${cacheVersion}/${username}/${route}`,
     url.origin,
@@ -168,9 +168,6 @@ async function publicSvg(
     );
   }
   for (const [name, value] of Object.entries(card.options)) {
-    if (name === "disable_animations" && card.route === "combined") {
-      continue;
-    }
     key.searchParams.set(name, JSON.stringify(value));
   }
   key.searchParams.sort();
