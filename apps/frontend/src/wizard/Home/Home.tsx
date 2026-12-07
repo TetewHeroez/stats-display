@@ -105,6 +105,7 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
 
     setCardOptions((prev) => ({
       ...prev,
+      ...(cardType === CardType.COMBINED ? { langsCount: undefined } : {}),
       enableAnimations: cardType !== CardType.PIN,
     }));
 
@@ -240,9 +241,12 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
               )}
               {PERSONAL_MODE && stage !== 4 && (
                 <p className="mt-2">
-                  {stage === 1
+                  {stage === 1 ||
+                  (stage === 2 &&
+                    (selectedCard === CardType.STREAK ||
+                      selectedCard === CardType.COMBINED))
                     ? "Public GitHub data for "
-                    : "Theme and layout previews use sample data. Finished cards use public data for "}
+                    : "This preview uses sample data. Finished cards use public GitHub data for "}
                   <strong>{PERSONAL_DISPLAY_NAME}</strong>.
                 </p>
               )}
@@ -285,6 +289,7 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
             <DisplayStage
               filename={cardBuilder.filename()}
               link={cardDescriptor.link}
+              alt={cardDescriptor.alt}
               theme={theme}
               card={themeBuilder}
               guestHint={

@@ -1,6 +1,17 @@
 # stats-display
 
-Kartu GitHub publik untuk akun `tetewheroez`. Fork ini memakai renderer SVG, tema, dan wizard GitHub Stats Extended di Cloudflare Workers. Port awal menyediakan GitHub Stats, Top Languages, dan Repo Card untuk `stats-display`.
+Kartu GitHub publik untuk akun `tetewheroez`. Fork ini memakai renderer SVG, tema, dan wizard GitHub Stats Extended di Cloudflare Workers.
+
+## Pakai di GitHub README
+
+Di wizard, pilih **Combined GitHub Cards** untuk satu SVG dengan Stats dan Top Languages sejajar serta Streak selebar baris bawah. Pilih masing-masing kartu untuk mendapatkan SVG terpisah, atau **GitHub Extra Pin** untuk menampilkan repo `stats-display`. Setelah memilih tema, gunakan **Copy Markdown**. [Buka wizard stats-display](https://stats-display.teosofihidayahagung.workers.dev/frontend/)
+
+```md
+![GitHub stats, languages, and streak](https://stats-display.teosofihidayahagung.workers.dev/api/combined?theme=tokyonight)
+![GitHub contribution streak](https://stats-display.teosofihidayahagung.workers.dev/api/streak?theme=tokyonight)
+```
+
+Streak memakai kalender yang terlihat saat profil GitHub dibuka tanpa login. Jika pengaturan **Private contributions** aktif, angka anonim yang sudah tampil di profil ikut terhitung. Hasil menampilkan total kontribusi, streak sekarang, dan streak terpanjang. Pilih satu tahun di wizard atau tambahkan `year=2026` ke URL untuk membatasi hitungan Streak. Periode bawaan dimulai dari tanggal pembuatan akun dan dibatasi ke 20 tahun terakhir. [Visibilitas kontribusi GitHub](https://docs.github.com/en/account-and-profile/how-tos/contribution-settings/manage-visibility-settings-for-private-contributions-and-achievements)
 
 ## Preview lokal
 
@@ -16,10 +27,12 @@ Buka wizard di `http://localhost:8787/frontend/`. Wizard bisa menyalin Markdown 
 ```text
 http://localhost:8787/api?theme=tokyonight
 http://localhost:8787/api/top-langs?layout=compact&theme=tokyonight
+http://localhost:8787/api/streak?theme=tokyonight
+http://localhost:8787/api/combined?theme=tokyonight
 http://localhost:8787/api/pin?repo=stats-display&theme=tokyonight
 ```
 
-Kartu menggunakan API GitHub publik. Deploy dapat memakai fine-grained token baca publik ketika kuota tanpa autentikasi dari IP Cloudflare habis. Stats menampilkan `N/A` untuk metrik yang belum tersedia. GitHub dapat menyimpan gambar README dalam cache lewat Camo. Hasil uji dan konfigurasi token ada di [validasi](docs/validation.md) dan [panduan deploy](docs/deploy.md).
+Deploy dapat memakai fine-grained token baca publik untuk API GitHub ketika kuota tanpa autentikasi dari IP Cloudflare habis. Stats menampilkan `N/A` untuk metrik yang belum tersedia. GitHub dapat menyimpan gambar README dalam cache lewat Camo. Hasil uji dan konfigurasi token ada di [validasi](docs/validation.md) dan [panduan deploy](docs/deploy.md).
 
 ## Referensi upstream
 

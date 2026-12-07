@@ -79,7 +79,14 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
         return;
       }
 
-      if (PERSONAL_MODE && (stage === 1 || stage === 4)) {
+      const preview = new URL(url);
+      const hasStreak =
+        preview.pathname === "/api/streak" ||
+        preview.pathname === "/api/combined";
+      if (
+        PERSONAL_MODE &&
+        (stage === 1 || stage === 4 || (stage === 2 && hasStreak))
+      ) {
         const response = await fetch(url, {
           redirect: "error",
           credentials: "omit",
@@ -91,7 +98,6 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
         }
         body = await response.text();
       } else if (PERSONAL_MODE) {
-        const preview = new URL(url);
         preview.searchParams.set("username", DEMO_USER);
         if (preview.pathname === "/api/pin") {
           preview.searchParams.set("repo", DEMO_REPO);
@@ -144,6 +150,11 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
       // Insert SVG
       const wrapper = document.createElement("div");
       wrapper.innerHTML = svg;
+      const image = wrapper.querySelector("svg");
+      if (image) {
+        image.style.maxWidth = "100%";
+        image.style.height = "auto";
+      }
       shadow.appendChild(wrapper);
     }
   }, [loaded, svg]);
@@ -160,7 +171,7 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
     }
     // maximum dimensions of cards in SelectCard stage
     return (
-      <div className="w-[450px]">
+      <div className="w-[450px] max-w-full">
         <div key="skeleton" className="skeleton h-[245px] w-full" />
       </div>
     );

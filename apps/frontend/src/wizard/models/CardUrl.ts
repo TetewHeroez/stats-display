@@ -189,6 +189,36 @@ class PinCardUrl extends CardUrlBase<PinCardUrl> {
   }
 }
 
+class ContributionCardUrl extends CardUrlBase<ContributionCardUrl> {
+  protected readonly path: string;
+
+  constructor(
+    private readonly type: typeof CardType.STREAK | typeof CardType.COMBINED,
+    params: ReadonlyMap<string, string> = new Map(),
+  ) {
+    super(params);
+    this.path = `/${type}`;
+  }
+
+  protected create(params: ReadonlyMap<string, string>) {
+    return new ContributionCardUrl(this.type, params);
+  }
+
+  filename() {
+    return `github-${this.type}`;
+  }
+
+  year(value: number) {
+    return this.with("year", value);
+  }
+
+  langsCount(value: number) {
+    return this.type === CardType.COMBINED
+      ? this.with("langs_count", value)
+      : this;
+  }
+}
+
 class GistCardUrl extends CardUrlBase<GistCardUrl> {
   protected readonly path = "/gist";
   protected create(p: ReadonlyMap<string, string>) {
@@ -251,7 +281,12 @@ class WakatimeCardUrl extends CardUrlBase<WakatimeCardUrl> {
 
 /** Any card-URL builder, regardless of card type (all share the universal API). */
 export type CardUrlBuilder =
-  StatsCardUrl | TopLangsCardUrl | PinCardUrl | GistCardUrl | WakatimeCardUrl;
+  | StatsCardUrl
+  | TopLangsCardUrl
+  | PinCardUrl
+  | GistCardUrl
+  | WakatimeCardUrl
+  | ContributionCardUrl;
 
 /**
  * Create a card-URL builder typed to the given card, so only the params that
@@ -260,6 +295,9 @@ export type CardUrlBuilder =
  */
 export function cardUrl(c: typeof CardType.STATS): StatsCardUrl;
 export function cardUrl(c: typeof CardType.TOP_LANGS): TopLangsCardUrl;
+export function cardUrl(
+  c: typeof CardType.STREAK | typeof CardType.COMBINED,
+): ContributionCardUrl;
 export function cardUrl(c: typeof CardType.PIN): PinCardUrl;
 export function cardUrl(c: typeof CardType.GIST): GistCardUrl;
 export function cardUrl(c: typeof CardType.WAKATIME): WakatimeCardUrl;
@@ -269,6 +307,9 @@ export function cardUrl(c: CardType) {
       return StatsCardUrl.create();
     case CardType.TOP_LANGS:
       return TopLangsCardUrl.create();
+    case CardType.STREAK:
+    case CardType.COMBINED:
+      return new ContributionCardUrl(c);
     case CardType.PIN:
       return PinCardUrl.create();
     case CardType.GIST:

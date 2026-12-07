@@ -14,9 +14,10 @@ import {
 } from "../../../personal";
 import { useUserId } from "../../../redux/selectors/userSelectors";
 import { Card } from "../../components/Card/Card";
-import { CardType } from "../../models/CardType";
+import { CardCategory, CardType } from "../../models/CardType";
 import { cardUrl } from "../../models/CardUrl";
 import type { CardUrlBuilder } from "../../models/CardUrl";
+import { getCardThemeDefault } from "../../models/cardThemeDefault";
 import { useIsDarkTheme } from "../../useIsDarkTheme";
 
 interface SelectCardStageProps {
@@ -53,6 +54,22 @@ export function SelectCardStage({
         demoCard: cardUrl(CardType.TOP_LANGS).username(userId).langsCount(4),
         cardType: CardType.TOP_LANGS,
       },
+      ...(PERSONAL_MODE
+        ? [
+            {
+              title: "Contribution Streak",
+              description: "your total contributions and GitHub streaks",
+              demoCard: cardUrl(CardType.STREAK),
+              cardType: CardType.STREAK,
+            },
+            {
+              title: "Combined GitHub Cards",
+              description: "Stats, Top Languages, and Streak in one SVG",
+              demoCard: cardUrl(CardType.COMBINED),
+              cardType: CardType.COMBINED,
+            },
+          ]
+        : []),
       {
         title: "GitHub Extra Pin",
         description:
@@ -92,12 +109,19 @@ export function SelectCardStage({
         )
         .map((card) => {
           // Show dark-themed demo cards in dark mode so they fit the surroundings.
-          const demoCard = isDark
-            ? card.demoCard.theme("github_dark")
-            : card.demoCard;
+          const hasStreak =
+            card.cardType === CardType.STREAK ||
+            card.cardType === CardType.COMBINED;
+          const demoCard = hasStreak
+            ? card.demoCard.theme(
+                getCardThemeDefault(isDark, CardCategory.USER),
+              )
+            : isDark
+              ? card.demoCard.theme("github_dark")
+              : card.demoCard;
           return (
             <button
-              className="p-2 lg:p-4"
+              className="max-w-full p-2 lg:p-4"
               key={card.cardType}
               type="button"
               onClick={() => {

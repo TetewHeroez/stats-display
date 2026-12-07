@@ -19,6 +19,7 @@ export interface CardDescriptor {
   guestHint: string;
   /** URL the card image links to when clicked. */
   link: string;
+  alt?: string;
 }
 
 interface UseCardDescriptorOptions {
@@ -74,6 +75,16 @@ export function useCardDescriptor({
       [CardType.TOP_LANGS]: {
         guestHint: `username "${DEMO_USER}"`,
         link: statsCardLink,
+      },
+      [CardType.STREAK]: {
+        guestHint: "",
+        link: statsCardLink,
+        alt: "GitHub Contribution Streak",
+      },
+      [CardType.COMBINED]: {
+        guestHint: "",
+        link: statsCardLink,
+        alt: "GitHub Stats, Top Languages, and Contribution Streak",
       },
       [CardType.PIN]: {
         guestHint: `repo "${DEMO_REPO}"`,

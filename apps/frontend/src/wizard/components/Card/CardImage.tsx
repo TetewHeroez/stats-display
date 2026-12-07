@@ -28,7 +28,7 @@ export const CardImage = ({
   return (
     <div className={clsx("w-full relative", className)}>
       <SvgInline
-        className="object-cover"
+        className="max-w-full"
         url={fullImageSrc}
         compact={compact}
         stage={stage}

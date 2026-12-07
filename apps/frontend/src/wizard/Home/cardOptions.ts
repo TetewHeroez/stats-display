@@ -22,6 +22,7 @@ export interface CardOptions {
   descriptionLines: number | undefined;
   customTitle: string;
   langsCount: number | undefined;
+  contributionYear?: number | undefined;
   hideValues: boolean;
   showAllStats: boolean;
   showIcons: boolean;

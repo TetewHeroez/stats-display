@@ -1,6 +1,8 @@
 export const CardType = {
   STATS: "stats",
   TOP_LANGS: "top-langs",
+  STREAK: "streak",
+  COMBINED: "combined",
   PIN: "pin",
   GIST: "gist",
   WAKATIME: "wakatime",
@@ -29,6 +31,8 @@ export type CardCategory = (typeof CardCategory)[keyof typeof CardCategory];
 export const CATEGORY_BY_CARD_TYPE: Record<CardType, CardCategory> = {
   [CardType.STATS]: CardCategory.USER,
   [CardType.TOP_LANGS]: CardCategory.USER,
+  [CardType.STREAK]: CardCategory.USER,
+  [CardType.COMBINED]: CardCategory.USER,
   [CardType.WAKATIME]: CardCategory.USER,
   [CardType.PIN]: CardCategory.REPO,
   [CardType.GIST]: CardCategory.REPO,

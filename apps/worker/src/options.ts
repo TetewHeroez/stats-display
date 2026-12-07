@@ -7,9 +7,8 @@ import {
 
 import project from "../project.json" with { type: "json" };
 
+import { earliestContributionYear } from "./contributions.js";
 import { RequestError } from "./http.js";
-
-export type CardRoute = "stats" | "top-langs" | "pin";
 
 const statNames = [
   "stars",
@@ -102,10 +101,14 @@ function repoOption(value: string): string {
   return name;
 }
 
-const commonRules = {
+const styleRules = {
   hide_border: booleanOption,
   border_radius: numberOption(0, 40, false),
   disable_animations: booleanOption,
+};
+
+const commonRules = {
+  ...styleRules,
   locale: (value: string) => (isLocaleAvailable(value) ? value : invalid()),
 };
 
@@ -155,7 +158,25 @@ const pinRules = {
   line_height: numberOption(15, 50),
 };
 
-const rules = { stats: statsRules, "top-langs": languageRules, pin: pinRules };
+const contributionRules = {
+  ...styleRules,
+  year: (value: string) => {
+    const now = Date.now();
+    return numberOption(
+      earliestContributionYear(now),
+      new Date(now).getUTCFullYear(),
+    )(value);
+  },
+};
+
+const rules = {
+  stats: statsRules,
+  "top-langs": languageRules,
+  pin: pinRules,
+  streak: { ...contributionRules, card_width: numberOption(495, 900) },
+  combined: { ...contributionRules, langs_count: languageRules.langs_count },
+};
+export type CardRoute = keyof typeof rules;
 type Rule = (value: string) => string | number | boolean | Array<string>;
 type Options<R extends CardRoute> = Partial<{
   [K in keyof (typeof rules)[R]]: (typeof rules)[R][K] extends Rule
@@ -167,7 +188,9 @@ type Options<R extends CardRoute> = Partial<{
 type ParsedCard =
   | { route: "stats"; options: Options<"stats"> }
   | { route: "top-langs"; options: Options<"top-langs"> }
-  | { route: "pin"; options: Options<"pin"> & { repo: string } };
+  | { route: "pin"; options: Options<"pin"> & { repo: string } }
+  | { route: "streak"; options: Options<"streak"> }
+  | { route: "combined"; options: Options<"combined"> };
 
 export function parseOptions(
   route: CardRoute,

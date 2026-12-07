@@ -99,3 +99,11 @@ Waktu HTTP mencakup waktu sampai respons diterima klien. Sampel CPU berasal dari
 7 Desember 2026 UTC. Chromium memverifikasi bahwa ketiga kartu pada halaman pemilihan dirender dari SVG publik Worker. Stats dan Top Languages memakai akun proyek, dan Repo Card menampilkan `stats-display`.
 
 Baris `Contributed to (last year)` berhasil menampilkan hitungan repositori publik dari GraphQL dengan binding token yang sama. Kartu Stats memakai satu subrequest GraphQL tambahan saat baris itu terlihat dan token tersedia. Sampel produksi untuk URL baru menunjukkan HTTP 200, outcome `ok`, dan CPU 4 ms. `show=contributions` masih menampilkan `N/A`. Lulus 42 tes Worker dan wizard serta sembilan SVG acuan. [Matriks izin](permissions-matrix.md)
+
+## Contribution Streak dan Combined
+
+7 Desember 2026 UTC. Versi Worker `daf974b3-1206-400d-b69c-609d73172ace` melayani Streak, Combined, Stats, Top Languages, dan Repo Card dengan HTTP 200. Alias `/api/contributions?year=2025` lulus pemeriksaan XML dan HTTP 200. Permintaan Combined untuk akun lain mendapat HTTP 400 dan rute kalender internal mendapat HTTP 404.
+
+Pada data uji saat deploy, kalender profil saat keluar dari GitHub menghasilkan total 1.465 kontribusi, streak sekarang 2 hari, dan streak terpanjang 14 hari. Chromium memverifikasi bahwa Combined tampil sebagai satu gambar SVG dengan kedua panel atas berukuran 340 × 195 piksel, jarak 8 piksel, dan panel bawah selebar 688 piksel. Pengujian wizard mencakup pemilihan periode, tema, Copy Markdown, Copy URL untuk Streak terpisah, unduh PNG, dan preview pada layar selebar 390 piksel. Typecheck, lint, 92 tes terkait, dan sembilan SVG acuan lulus.
+
+Worker memakai loopback untuk render tiap panel Combined. Streak membaca satu kalender per invokasi internal dan menghitung rangkuman lintas tahun sebelum merender SVG. Pada deployment ini, permintaan pertama Combined di tema uji memerlukan 2.392 ms dari klien dan ulangan URL yang sama 122 ms. Log untuk ulangan Combined, sampel Streak riwayat penuh, Top Languages, dan Repo Card masing-masing mencatat CPU 2, 6, 9, dan 6 ms dengan outcome `ok`. Sampel ini mengukur invokasi HTTP yang terlihat di tail. CPU per invokasi internal dan distribusi p95 produksi masih perlu diukur. [Batas Workers Free](https://developers.cloudflare.com/workers/platform/limits/)

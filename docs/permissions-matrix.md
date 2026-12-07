@@ -28,4 +28,12 @@ Pada 7 Desember 2026, ketiga rute menghasilkan SVG valid di deployment dengan bi
 
 Baris `Contributed to (last year)` memakai `repositoriesContributedTo` di GraphQL dengan fine-grained token yang sama. Kueri menetapkan `privacy: PUBLIC` dan membaca `totalCount` untuk repositori pengguna lain sesuai setelan bawaan upstream. Kueri berhasil di deployment dengan secret baca publik yang sudah terpasang. [Autentikasi GraphQL](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql) · [Field User](https://docs.github.com/en/graphql/reference/users#user)
 
+Top Languages dapat memakai satu kueri GraphQL dengan token yang sama. Kueri membatasi repositori ke `OWNER` dan `PUBLIC`. Worker memeriksa visibilitas dan kepemilikan sebelum menghitung bahasa repo non-fork dan memakai REST publik saat GraphQL tidak tersedia.
+
 Saat uji opt-in diizinkan, bandingkan kueri agregat untuk rentang yang identik melalui akses publik dan kandidat `read:user`. Verifikasi cakupan kalender sebelum memberi label cakupan. Periksa apakah kontribusi terbatas sudah tercakup di total kalender sebelum mempertimbangkan penjumlahan. Simpan hasil uji sebagai status dan cakupan metrik. Ambil hanya nilai agregat yang diperlukan renderer, serta verifikasi SVG, deskripsi aksesibilitas, pesan error, dan log dengan fixture yang sengaja memuat nama repo privat.
+
+## Kalender untuk Contribution Streak
+
+`/api/streak` dan alias `/api/contributions` membaca kalender tahunan dari `GET https://github.com/users/tetewheroez/contributions` tanpa token atau cookie. Sumber ini mengikuti visibilitas yang dipilih pada profil GitHub. Jika **Private contributions** aktif, GitHub dapat menampilkan hitungan anonim dari repo privat dan internal. Kartu merender angka total, dua panjang streak, serta rentang tanggal. Template gabungan memakai SVG Streak yang sama. [Visibilitas kontribusi GitHub](https://docs.github.com/en/account-and-profile/how-tos/contribution-settings/manage-visibility-settings-for-private-contributions-and-achievements)
+
+Worker memproses HTML kalender karena endpoint profil tidak menyediakan JSON. Jumlah harian hanya dipakai untuk perhitungan selama permintaan berlangsung. Uji lokal memverifikasi batas tahun, hari kabisat, penolakan kalender yang tidak lengkap, serta permintaan kalender tanpa kredensial sekalipun secret baca publik tersedia.

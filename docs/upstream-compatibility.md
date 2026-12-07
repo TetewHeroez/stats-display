@@ -41,3 +41,7 @@ Fase 1 memakai renderer dan tema yang sama di `/api`, `/api/stats`, `/api/top-la
 | Repo Card     | Metadata publik untuk `stats-display`.                                                                                                                  | Opsi statistik PR/issue per repo dan `browser_rendering` ditunda. Nama `stats-display` atau `tetewheroez/stats-display` diterima.                                                                                                                                                         |
 
 Setiap kartu menerima tema, variasi `_light`/`_dark`, dan opsi renderer sesuai allowlist. `username` menerima `tetewheroez` atau boleh dihilangkan. Referensi dokumentasi Extended tetap tersedia dalam build Astro, dengan contoh upstream yang memakai rute dan akun Extended.
+
+## Streak dan kartu gabungan
+
+`/api/streak` dan `/api/contributions` menampilkan total kontribusi serta streak dari kalender profil publik. Opsi `year` membatasi periode Streak. `/api/combined` memakai tema yang sama pada Stats, Top Languages, dan Streak. Ukuran bawaan panel atas masing-masing 340 × 195 piksel. Streak memenuhi lebar 688 piksel di baris bawah. Jumlah bahasa bisa diubah melalui `langs_count`. Teks dan grafik Combined dirender statis agar terlihat ketika SVG dimuat sebagai gambar.

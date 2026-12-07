@@ -25,6 +25,7 @@ const BUTTON_CLASS = "m-4 w-60 flex justify-center";
 interface DisplayStageProps {
   filename: string;
   link: string;
+  alt?: string | undefined;
   theme: string;
   card: CardUrlBuilder;
   guestHint: string | null;
@@ -33,6 +34,7 @@ interface DisplayStageProps {
 export function DisplayStage({
   filename,
   link,
+  alt = "GitHub Stats",
   theme,
   card,
   guestHint,
@@ -74,7 +76,7 @@ export function DisplayStage({
               className={BUTTON_CLASS}
               onClick={() => {
                 copy(
-                  `[![GitHub Stats](${card.toApiUrl(HOST, CARD_PROTOCOL)})](${link})`,
+                  `[![${alt}](${card.toApiUrl(HOST, CARD_PROTOCOL)})](${link})`,
                 );
               }}
             >

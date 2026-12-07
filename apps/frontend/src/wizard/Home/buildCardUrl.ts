@@ -25,6 +25,7 @@ export function buildCardUrl(
     descriptionLines,
     customTitle,
     langsCount,
+    contributionYear,
     hideValues,
     showAllStats,
     showIcons,
@@ -92,6 +93,18 @@ export function buildCardUrl(
       }
       if (!enableAnimations) {
         url = url.disableAnimations();
+      }
+      return url;
+    }
+
+    case CardType.STREAK:
+    case CardType.COMBINED: {
+      let url = cardUrl(selectedCard);
+      if (contributionYear !== undefined) {
+        url = url.year(contributionYear);
+      }
+      if (selectedCard === CardType.COMBINED && langsCount) {
+        url = url.langsCount(langsCount);
       }
       return url;
     }

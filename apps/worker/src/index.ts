@@ -1,4 +1,7 @@
 import {
+  combinedCardDefaults,
+  renderCombinedCard,
+  renderContributionStreak,
   renderError,
   renderRepoCard,
   renderStatsCard,
@@ -7,10 +10,13 @@ import {
 
 import project from "../project.json" with { type: "json" };
 
+import { calendarYear, publicContributionStreak } from "./contributions.js";
 import { publicLanguages, publicRepo, publicStats } from "./github.js";
 import { RequestError } from "./http.js";
 import { parseOptions } from "./options.js";
 import type { CardRoute } from "./options.js";
+
+export { calendarYear };
 
 interface Env {
   GITHUB_USERNAME: string;
@@ -21,15 +27,25 @@ interface Env {
 
 interface ExecutionContext {
   waitUntil(promise: Promise<unknown>): void;
+  exports: {
+    default: { fetch(request: Request): Promise<Response> };
+    calendarYear: typeof calendarYear;
+  };
 }
 
-function svgResponse(body: string, status: number, cacheSeconds = 0): Response {
+function svgResponse(
+  body: string,
+  status: number,
+  cacheSeconds = 0,
+  containsImages = false,
+): Response {
   const headers = new Headers({
     "Cache-Control": cacheSeconds
       ? `public, max-age=${cacheSeconds}`
       : "no-store",
-    "Content-Security-Policy":
-      "default-src 'none'; style-src 'unsafe-inline'; sandbox; base-uri 'none'",
+    "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; sandbox; base-uri 'none'${
+      containsImages ? "; img-src data:" : ""
+    }`,
     "Content-Type": "image/svg+xml; charset=utf-8",
     "X-Content-Type-Options": "nosniff",
   });
@@ -48,6 +64,11 @@ function getRoute(pathname: string): CardRoute | undefined {
       return "top-langs";
     case "/api/pin":
       return "pin";
+    case "/api/streak":
+    case "/api/contributions":
+      return "streak";
+    case "/api/combined":
+      return "combined";
     default:
       return undefined;
   }
@@ -58,6 +79,59 @@ function cacheDuration(value: string | undefined): number {
   return Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= 36000
     ? seconds
     : 3600;
+}
+
+async function combinedSvg(
+  ctx: ExecutionContext,
+  origin: string,
+  options: Extract<
+    ReturnType<typeof parseOptions>,
+    { route: "combined" }
+  >["options"],
+): Promise<string> {
+  const { year, langs_count, ...style } = options;
+  async function load(
+    path: string,
+    params: Record<string, string | number | boolean | undefined>,
+  ) {
+    const url = new URL(path, origin);
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) {
+        url.searchParams.set(key, String(value));
+      }
+    }
+    // Use the same Worker with separate invocations and the usual SVG cache.
+    const response = await ctx.exports.default.fetch(new Request(url));
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new RequestError(
+        503,
+        "One or more GitHub cards are temporarily unavailable.",
+      );
+    }
+    return response.text();
+  }
+  const [stats, languages, streak] = await Promise.all([
+    // Nested SVG images can be rendered with their animations paused at frame zero.
+    load("/api/stats", {
+      ...style,
+      ...combinedCardDefaults.stats,
+      disable_animations: true,
+    }),
+    load("/api/top-langs", {
+      ...style,
+      ...combinedCardDefaults.languages,
+      langs_count: langs_count ?? combinedCardDefaults.languages.langs_count,
+      disable_animations: true,
+    }),
+    load("/api/streak", {
+      ...style,
+      ...combinedCardDefaults.streak,
+      disable_animations: undefined,
+      year,
+    }),
+  ]);
+  return renderCombinedCard(project.displayName, { stats, languages, streak });
 }
 
 async function publicSvg(
@@ -81,7 +155,11 @@ async function publicSvg(
   const storage = globalThis.caches as
     (CacheStorage & { default?: Cache }) | undefined;
   const cache = ttl > 0 ? storage?.default : undefined;
-  const key = new URL(`/api/cache/public-v1/${username}/${route}`, url.origin);
+  const cacheVersion = route === "combined" ? "public-v2" : "public-v1";
+  const key = new URL(
+    `/api/cache/${cacheVersion}/${username}/${route}`,
+    url.origin,
+  );
   if (card.route === "stats") {
     key.searchParams.set("display_name", project.displayName);
     key.searchParams.set(
@@ -90,6 +168,9 @@ async function publicSvg(
     );
   }
   for (const [name, value] of Object.entries(card.options)) {
+    if (name === "disable_animations" && card.route === "combined") {
+      continue;
+    }
     key.searchParams.set(name, JSON.stringify(value));
   }
   key.searchParams.sort();
@@ -142,9 +223,25 @@ async function publicSvg(
       });
       break;
     }
+    case "streak": {
+      const { year, ...style } = card.options;
+      body = renderContributionStreak(
+        await publicContributionStreak(
+          ctx.exports.calendarYear,
+          year,
+          Date.now(),
+        ),
+        style,
+      );
+      break;
+    }
+    case "combined": {
+      body = await combinedSvg(ctx, url.origin, card.options);
+      break;
+    }
   }
 
-  const response = svgResponse(body, 200, ttl);
+  const response = svgResponse(body, 200, ttl, card.route === "combined");
   if (cache) {
     ctx.waitUntil(
       cache.put(cacheRequest, response.clone()).catch(() => undefined),

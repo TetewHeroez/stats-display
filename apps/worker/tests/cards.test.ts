@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import worker from "../src/index.js";
+import worker, { calendarYear } from "../src/index.js";
 
 const owner = { login: "TetewHeroez" };
 const publicRepo = {
@@ -30,15 +30,60 @@ let expectedAuthorization: string | null;
 let contributedRepositoriesResponse: unknown;
 
 function request(path: string, method = "GET", publicToken?: string) {
+  const bindings = publicToken
+    ? { ...env, GITHUB_PUBLIC_READ_TOKEN: publicToken }
+    : env;
+  const ctx = {
+    waitUntil,
+    exports: {
+      calendarYear,
+      default: {
+        fetch: (request: Request): Promise<Response> =>
+          worker.fetch(request, bindings, ctx),
+      },
+    },
+  };
   return worker.fetch(
     new Request(`https://stats.example.test${path}`, { method }),
-    publicToken ? { ...env, GITHUB_PUBLIC_READ_TOKEN: publicToken } : env,
-    { waitUntil },
+    bindings,
+    ctx,
   );
 }
 
 function search(total: number) {
   return Response.json({ total_count: total, incomplete_results: false });
+}
+
+function calendar(year: string, omitDate?: string) {
+  const days = new Map([
+    ["2024-02-28", 1],
+    ["2024-02-29", 1],
+    ["2024-03-01", 1],
+    ["2025-12-30", 3],
+    ["2025-12-31", 2],
+    ["2026-01-01", 1],
+  ]);
+  const start = Date.parse(`${year}-01-01`);
+  const end = Date.UTC(Number(year) + 1, 0, 1);
+  const cells: Array<string> = [];
+  const tooltips: Array<string> = [];
+  for (let day = start; day < end; day += 86_400_000) {
+    const date = new Date(day).toISOString().slice(0, 10);
+    const id = `contribution-day-component-${cells.length % 7}-${Math.floor(cells.length / 7)}`;
+    cells.push(`<td data-date="${date}" id="${id}"></td>`);
+    const value = days.get(date) ?? 0;
+    if (date !== omitDate) {
+      tooltips.push(
+        `<tool-tip for="${id}">${value || "No"} contribution${value === 1 ? "" : "s"} on ${date}.</tool-tip>`,
+      );
+    }
+  }
+  return new Response(
+    `${cells.join("")}${tooltips.join("")}PRIVATE_REPOSITORY_FIXTURE`,
+    {
+      headers: { "Content-Type": "text/html" },
+    },
+  );
 }
 
 beforeEach(() => {
@@ -52,6 +97,15 @@ beforeEach(() => {
   vi.stubGlobal("fetch", upstreamFetch);
   upstreamFetch.mockImplementation((input, init) => {
     const url = new URL(input instanceof Request ? input.url : input);
+    if (url.origin === "https://github.com") {
+      expect(url.pathname).toBe("/users/tetewheroez/contributions");
+      expect(init?.redirect).toBe("manual");
+      expect(new Headers(init?.headers).has("Authorization")).toBe(false);
+      const year = url.searchParams.get("from")?.slice(0, 4) ?? "";
+      expect(year).toMatch(/^20\d{2}$/);
+      expect(url.searchParams.get("to")).toBe(`${year}-12-31`);
+      return Promise.resolve(calendar(year));
+    }
     expect(url.origin).toBe("https://api.github.com");
     expect(new Headers(init?.headers).get("Authorization")).toBe(
       expectedAuthorization,
@@ -71,6 +125,31 @@ beforeEach(() => {
         };
         expect(requestBody.variables.login).toBe("tetewheroez");
         expect(requestBody.query).toContain("privacy: PUBLIC");
+        if (requestBody.query.includes("query PublicLanguages")) {
+          expect(requestBody.query).toContain("ownerAffiliations: [OWNER]");
+          const publicLanguages = {
+            isFork: false,
+            visibility: "PUBLIC",
+            owner,
+            languages: { edges: [{ size: 800, node: { name: "TypeScript" } }] },
+          };
+          const internalLanguages = {
+            ...publicLanguages,
+            visibility: "INTERNAL",
+            languages: {
+              edges: [{ size: 42, node: { name: "PRIVATE_LANGUAGE_FIXTURE" } }],
+            },
+          };
+          return Promise.resolve(
+            Response.json({
+              data: {
+                user: {
+                  repositories: { nodes: [publicLanguages, internalLanguages] },
+                },
+              },
+            }),
+          );
+        }
         expect(requestBody.query).toContain("includeUserRepositories: false");
         expect(requestBody.query).toContain("totalCount");
         return Promise.resolve(Response.json(contributedRepositoriesResponse));
@@ -163,6 +242,9 @@ describe("personal public Worker cards", () => {
     ["/api?owner=tetewheroez", 400],
     ["/api/top-langs?role=COLLABORATOR", 400],
     ["/api/top-langs?langs_count=50", 400],
+    ["/api/streak?username=another-account", 400],
+    ["/api/contributions?year=2022", 400],
+    ["/api/combined?src=https://example.com/example.svg", 400],
     ["/api?theme=constructor", 400],
     ["/api?title_color=90,fff,000", 400],
     ["/api?custom_title=%3Cb%3Eexample%3C%2Fb%3E", 400],
@@ -269,12 +351,15 @@ describe("personal public Worker cards", () => {
     expect(statsSvg).not.toContain(token);
     expect(statsSvg).toMatch(/data-testid="contribs"\s*>6</);
     expect(statsSvg).toMatch(/data-testid="contributions"\s*>N\/A</);
-    expect(await languages.text()).not.toContain(token);
+    const languageSvg = await languages.text();
+    expect(languageSvg).toContain("TypeScript");
+    expect(languageSvg).not.toContain("PRIVATE_LANGUAGE_FIXTURE");
+    expect(languageSvg).not.toContain(token);
     expect(await pinned.text()).not.toContain(token);
-    expect(upstreamFetch).toHaveBeenCalledTimes(8);
+    expect(upstreamFetch).toHaveBeenCalledTimes(7);
     const denied = await request("/api?username=another-account", "GET", token);
     expect(denied.status).toBe(400);
-    expect(upstreamFetch).toHaveBeenCalledTimes(8);
+    expect(upstreamFetch).toHaveBeenCalledTimes(7);
   });
 
   it("keeps the REST stats when GitHub rejects the optional repository count", async () => {
@@ -290,6 +375,78 @@ describe("personal public Worker cards", () => {
     expect(body).toMatch(/data-testid="commits"\s*>78</);
     expect(body).toMatch(/data-testid="contribs"\s*>N\/A</);
     expect(body).not.toContain("GRAPHQL_ERROR_FIXTURE");
+  });
+
+  it("uses the signed-out profile calendar across years and supports an annual card", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 0, 2));
+    const token = "github_pat_PUBLIC_READ_FIXTURE";
+    const response = await request(
+      "/api/streak?theme=tokyonight",
+      "GET",
+      token,
+    );
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain('data-testid="total-contributions">9<');
+    expect(body).toContain('data-testid="current-streak">3<');
+    expect(body).toContain('data-testid="longest-streak">3<');
+    expect(body).not.toContain("PRIVATE_REPOSITORY_FIXTURE");
+    expect(body).not.toContain("2025-12-31");
+    expect(body).not.toContain(token);
+    expect(upstreamFetch).toHaveBeenCalledTimes(4);
+
+    const annual = await request("/api/contributions?year=2024");
+    expect(annual.status).toBe(200);
+    const annualBody = await annual.text();
+    expect(annualBody).toContain('data-testid="total-contributions">3<');
+    expect(annualBody).toContain('data-testid="current-streak">0<');
+    expect(annualBody).toContain('data-testid="longest-streak">3<');
+    expect(annualBody).toContain("Year-end Streak");
+    const empty = await request("/api/streak?year=2023");
+    expect(empty.status).toBe(200);
+    expect(await empty.text()).toContain(
+      'data-testid="total-contributions">0<',
+    );
+  });
+
+  it("fails closed when the GitHub calendar is incomplete", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 0, 2));
+    upstreamFetch.mockResolvedValueOnce(calendar("2026", "2026-01-01"));
+    const response = await request("/api/streak?year=2026");
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.text()).not.toContain("PRIVATE_REPOSITORY_FIXTURE");
+    expect(waitUntil).not.toHaveBeenCalled();
+  });
+
+  it("combines self-contained, themed SVGs in two rows", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 0, 2));
+    const response = await request("/api/combined?theme=tokyonight&year=2026");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Security-Policy")).toContain(
+      "img-src data:",
+    );
+    const body = await response.text();
+    const children = [
+      ...body.matchAll(
+        /<image data-card="(.*?)" x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)" href="data:image\/svg\+xml,([^"]+)"/g,
+      ),
+    ];
+    expect(children.map((child) => child.slice(1, 6))).toEqual([
+      ["stats", "0", "0", "340", "195"],
+      ["languages", "348", "0", "340", "195"],
+      ["streak", "0", "203", "688", "195"],
+    ]);
+    const svgs = children.map(([, , , , , , data]) =>
+      decodeURIComponent(data ?? ""),
+    );
+    expect(svgs[0]).toContain("TetewHeroez");
+    expect(svgs[1]).toContain("Most Used Languages");
+    expect(svgs[1]).toContain('viewBox="0 0 340 195"');
+    expect(svgs[2]).toContain('data-testid="total-contributions">1<');
+    expect(svgs[2]).toContain('transform="translate(344,0)"');
+    expect(svgs.every((svg) => svg.includes("#1a1b27"))).toBe(true);
+    expect(svgs.join("")).not.toContain("PRIVATE_REPOSITORY_FIXTURE");
   });
 
   it("leaves unsupported credentials out of the upstream request and logs", async () => {

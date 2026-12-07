@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import type { JSX } from "react";
 
 import {
@@ -6,13 +7,19 @@ import {
   DEMO_USER,
   DEMO_WAKATIME_USER,
 } from "../../../constants";
-import { PERSONAL_MODE, PUBLIC_PIN_REPOSITORIES } from "../../../personal";
+import {
+  PERSONAL_CONTRIBUTIONS_FROM,
+  PERSONAL_CONTRIBUTION_HISTORY_YEARS,
+  PERSONAL_MODE,
+  PUBLIC_PIN_REPOSITORIES,
+} from "../../../personal";
 import { useIsAuthenticated } from "../../../redux/selectors/userSelectors";
 import { LinkExternal } from "../../../shared/LinkExternal";
 import { CardImage } from "../../components/Card/CardImage";
 import { CheckboxSection } from "../../components/Home/CheckboxSection";
 import { LanguagesLayoutSection } from "../../components/Home/LanguagesLayoutSection";
 import { NumericSection } from "../../components/Home/NumericSection";
+import { Section } from "../../components/Home/Section";
 import { StatsRankSection } from "../../components/Home/StatsRankSection";
 import { TextSection } from "../../components/Home/TextSection";
 import { WakatimeLayoutSection } from "../../components/Home/WakatimeLayoutSection";
@@ -62,6 +69,14 @@ export function CustomizeStage({
 }: CustomizeStageProps): JSX.Element {
   const cardType = selectedCard;
   const isAuthenticated = useIsAuthenticated();
+  const yearId = useId();
+  const hasStreak =
+    cardType === CardType.STREAK || cardType === CardType.COMBINED;
+  const [currentYear] = useState(() => new Date().getUTCFullYear());
+  const firstYear = Math.max(
+    Number(PERSONAL_CONTRIBUTIONS_FROM.slice(0, 4)),
+    currentYear - PERSONAL_CONTRIBUTION_HISTORY_YEARS + 1,
+  );
 
   const {
     selectedUserId,
@@ -76,6 +91,7 @@ export function CustomizeStage({
     descriptionLines,
     customTitle,
     langsCount,
+    contributionYear,
     hideValues,
     showAllStats,
     showIcons,
@@ -87,6 +103,39 @@ export function CustomizeStage({
   return (
     <div className="w-full flex flex-wrap">
       <div className="h-auto lg:w-2/5 md:w-1/2 p-10 rounded-sm bg-base-200">
+        {hasStreak && (
+          <Section title="Contribution Period" titleId={yearId}>
+            <p>
+              Counts and streaks from the calendar visible on your GitHub
+              profile.
+            </p>
+            <select
+              aria-labelledby={yearId}
+              className="text-base select select-sm w-40 mt-4"
+              value={contributionYear ?? ""}
+              onChange={(event) => {
+                const value = event.target.value;
+                onOptionChange(
+                  "contributionYear",
+                  value ? Number(value) : undefined,
+                );
+              }}
+            >
+              <option value="">Full history</option>
+              {Array.from(
+                { length: currentYear - firstYear + 1 },
+                (_, index) => {
+                  const year = currentYear - index;
+                  return (
+                    <option key={year} value={year}>
+                      {year}
+                    </option>
+                  );
+                },
+              )}
+            </select>
+          </Section>
+        )}
         {!PERSONAL_MODE &&
           (cardType === CardType.STATS || cardType === CardType.TOP_LANGS) && (
             <TextSection
@@ -309,6 +358,7 @@ export function CustomizeStage({
           />
         )}
         {(cardType === CardType.TOP_LANGS ||
+          cardType === CardType.COMBINED ||
           cardType === CardType.WAKATIME) && (
           <NumericSection
             title="Language Count"
@@ -321,7 +371,12 @@ export function CustomizeStage({
             }
             value={langsCount}
             onValueChange={(value) => {
-              onOptionChange("langsCount", value);
+              onOptionChange(
+                "langsCount",
+                cardType === CardType.COMBINED && value !== undefined
+                  ? Math.max(1, Math.min(value, 20))
+                  : value,
+              );
             }}
             min={1}
             max={20}
@@ -410,15 +465,16 @@ export function CustomizeStage({
             max={3}
           />
         )}
-        <CheckboxSection
-          title="Enable Animations?"
-          // text="Enable Animations."
-          question="enable animations?"
-          checked={enableAnimations}
-          onCheckedChange={(checked) => {
-            onOptionChange("enableAnimations", checked);
-          }}
-        />
+        {!hasStreak && (
+          <CheckboxSection
+            title="Enable Animations?"
+            question="enable animations?"
+            checked={enableAnimations}
+            onCheckedChange={(checked) => {
+              onOptionChange("enableAnimations", checked);
+            }}
+          />
+        )}
         <div className="pl-10 pr-10">
           For more customization options check the{" "}
           <LinkExternal

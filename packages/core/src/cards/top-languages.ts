@@ -367,6 +367,7 @@ const createCompactLangNode = ({
  * @param props.hideProgress Whether to hide percentage.
  * @param props.hideValues Whether to hide stats values.
  * @param props.statsFormat Stats format
+ * @param props.minGap Minimum space between the two language columns.
  * @returns Programming languages SVG node.
  */
 const createLanguageTextNode = ({
@@ -375,12 +376,14 @@ const createLanguageTextNode = ({
   hideProgress,
   hideValues,
   statsFormat,
+  minGap = 150,
 }: {
   langs: Array<Lang>;
   totalSize: number;
   hideProgress?: boolean | undefined;
   hideValues?: boolean | undefined;
   statsFormat?: string | undefined;
+  minGap?: number;
 }): string => {
   const longestLang = getLongestLang(langs);
   const chunked = chunkArray(langs, langs.length / 2);
@@ -403,7 +406,6 @@ const createLanguageTextNode = ({
   });
 
   const percent = ((longestLang.size / totalSize) * 100).toFixed(2);
-  const minGap = 150;
   const maxGap = 20 + measureText(`${longestLang.name} ${percent}%`, 11);
   return flexLayout({
     items: layouts,
@@ -551,6 +553,7 @@ const renderCompactLayout = (
         hideProgress,
         statsFormat,
         hideValues,
+        minGap: Math.max(150, offsetWidth / 2 + 15),
       })}
     </g>
   `;

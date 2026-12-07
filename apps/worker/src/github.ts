@@ -26,6 +26,27 @@ const PUBLIC_CONTRIBUTED_REPOSITORIES = `
     }
   }
 `;
+const PUBLIC_LANGUAGES = `
+  query PublicLanguages($login: String!) {
+    user(login: $login) {
+      repositories(
+        first: ${REPO_PAGE_SIZE}
+        ownerAffiliations: [OWNER]
+        privacy: PUBLIC
+        orderBy: {field: PUSHED_AT, direction: DESC}
+      ) {
+        nodes {
+          isFork
+          visibility
+          owner { login }
+          languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
+            edges { size node { name } }
+          }
+        }
+      }
+    }
+  }
+`;
 
 interface PublicGitHubSource {
   username: string;
@@ -189,9 +210,10 @@ async function searchCount(
   return count(data["total_count"]);
 }
 
-async function publicContributedRepositories(
+async function githubGraphqlUser(
   source: PublicGitHubSource,
-): Promise<number | undefined> {
+  query: string,
+): Promise<Record<string, unknown> | undefined> {
   if (!source.token) {
     return undefined;
   }
@@ -204,7 +226,7 @@ async function publicContributedRepositories(
         "User-Agent": "stats-display",
       },
       body: JSON.stringify({
-        query: PUBLIC_CONTRIBUTED_REPOSITORIES,
+        query,
         variables: { login: source.username },
       }),
       redirect: "manual",
@@ -218,8 +240,18 @@ async function publicContributedRepositories(
     if (Object.hasOwn(result, "errors")) {
       return undefined;
     }
-    const user = record(record(result["data"])["user"]);
-    return count(record(user["repositoriesContributedTo"])["totalCount"]);
+    return record(record(result["data"])["user"]);
+  } catch {
+    return undefined;
+  }
+}
+
+async function publicContributedRepositories(source: PublicGitHubSource) {
+  const user = await githubGraphqlUser(source, PUBLIC_CONTRIBUTED_REPOSITORIES);
+  try {
+    return (
+      user && count(record(user["repositoriesContributedTo"])["totalCount"])
+    );
   } catch {
     return undefined;
   }
@@ -324,32 +356,81 @@ async function repoLanguages(source: PublicGitHubSource, name: string) {
     .slice(0, 10);
 }
 
+async function graphqlLanguages(source: PublicGitHubSource) {
+  const user = await githubGraphqlUser(source, PUBLIC_LANGUAGES);
+  if (!user) {
+    return undefined;
+  }
+  try {
+    const nodes: unknown = record(user["repositories"])["nodes"];
+    if (!Array.isArray(nodes) || nodes.length > REPO_PAGE_SIZE) {
+      return undefined;
+    }
+    return nodes.map((node: unknown) => {
+      const repo = record(node);
+      const login = record(repo["owner"])["login"];
+      if (
+        repo["isFork"] !== false ||
+        repo["visibility"] !== "PUBLIC" ||
+        typeof login !== "string" ||
+        login.toLowerCase() !== source.username ||
+        repo["languages"] === null
+      ) {
+        return [];
+      }
+      const edges: unknown = record(repo["languages"])["edges"];
+      if (!Array.isArray(edges) || edges.length > 10) {
+        throw githubUnavailable();
+      }
+      return edges
+        .map((value: unknown) => {
+          const edge = record(value);
+          const name = publicText(record(edge["node"])["name"], 64) ?? "";
+          return [name, count(edge["size"])] as const;
+        })
+        .filter(([name, size]) => name.length > 0 && size > 0);
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 export async function publicLanguages(
   source: PublicGitHubSource,
   sizeWeight: number,
   countWeight: number,
 ): Promise<TopLangData> {
-  const { repos } = await publicRepositories(source);
-  const sources = repos.filter(
-    (repo) => repo["fork"] === false && typeof repo["language"] === "string",
-  );
-  const totals: TopLangData = Object.create(null) as TopLangData;
-  for (let offset = 0; offset < sources.length; offset += LANGUAGE_BATCH_SIZE) {
-    const batch = sources.slice(offset, offset + LANGUAGE_BATCH_SIZE);
-    const collected = await Promise.all(
-      batch.map(({ name }) => repoLanguages(source, name)),
+  let groups = await graphqlLanguages(source);
+  if (!groups) {
+    const { repos } = await publicRepositories(source);
+    const sources = repos.filter(
+      (repo) => repo["fork"] === false && typeof repo["language"] === "string",
     );
-    for (const languages of collected) {
-      for (const [name, size] of languages) {
-        const language = (totals[name] ??= {
-          name,
-          size: 0,
-          count: 0,
-          color: getLanguageColor(name),
-        });
-        language.size += size;
-        language.count += 1;
-      }
+    groups = [];
+    for (
+      let offset = 0;
+      offset < sources.length;
+      offset += LANGUAGE_BATCH_SIZE
+    ) {
+      const batch = sources.slice(offset, offset + LANGUAGE_BATCH_SIZE);
+      groups.push(
+        ...(await Promise.all(
+          batch.map(({ name }) => repoLanguages(source, name)),
+        )),
+      );
+    }
+  }
+  const totals: TopLangData = Object.create(null) as TopLangData;
+  for (const languages of groups) {
+    for (const [name, size] of languages) {
+      const language = (totals[name] ??= {
+        name,
+        size: 0,
+        count: 0,
+        color: getLanguageColor(name),
+      });
+      language.size += size;
+      language.count += 1;
     }
   }
   for (const item of Object.values(totals)) {
