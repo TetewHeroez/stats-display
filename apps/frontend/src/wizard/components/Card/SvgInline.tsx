@@ -88,6 +88,8 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
         (stage === 1 || stage === 4 || (stage === 2 && hasStreak))
       ) {
         const response = await fetch(url, {
+          // Load the current SVG after a deploy even if the browser cached an older preview.
+          cache: "no-store",
           redirect: "error",
           credentials: "omit",
         });
