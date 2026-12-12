@@ -1,3 +1,4 @@
+export { calculateRank } from "./calculateRank.js";
 export { combinedCardDefaults, renderCombinedCard } from "./cards/combined.js";
 export { renderContributionStreak } from "./cards/contribution-streak.js";
 export type {

@@ -73,7 +73,7 @@ export async function renderCard(url: string): Promise<ApiResult> {
       ),
       card_width: String(combinedCardDefaults.stats.card_width),
       disable_animations: "true",
-      hide_rank: "true",
+      hide_rank: String(combinedCardDefaults.stats.hide_rank),
       custom_title: `${PERSONAL_DISPLAY_NAME}'s GitHub Stats`,
     };
     const languageParams = {

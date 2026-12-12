@@ -1,4 +1,7 @@
-import { getLanguageColor } from "@stats-organization/github-readme-stats-core/renderers";
+import {
+  calculateRank,
+  getLanguageColor,
+} from "@stats-organization/github-readme-stats-core/renderers";
 import type {
   RepositoryData,
   StatsData,
@@ -257,6 +260,11 @@ async function publicContributedRepositories(source: PublicGitHubSource) {
   }
 }
 
+async function publicFollowers(source: PublicGitHubSource): Promise<number> {
+  const response = await githubRead(source, `/users/${source.username}`);
+  return count(record(await readJson(response))["followers"]);
+}
+
 export async function publicStats(
   source: PublicGitHubSource,
   options: {
@@ -265,6 +273,8 @@ export async function publicStats(
     year: number | undefined;
     showMerged: boolean;
     showContributedRepositories: boolean;
+    showReviewed: boolean;
+    includeRank: boolean;
   },
 ): Promise<{ stats: StatsData; unavailable: Set<string> }> {
   const { username } = source;
@@ -273,24 +283,60 @@ export async function publicStats(
     options.year === undefined
       ? `>=${new Date(Date.now() - 365 * DAY).toISOString().slice(0, 10)}`
       : `${options.year}-01-01..${options.year}-12-31`;
-  const [repos, commits, prs, issues, merged, contributedTo] =
-    await Promise.all([
-      publicRepositories(source),
-      searchCount(
-        source,
-        "commits",
-        options.allCommits ? author : `${author} author-date:${date}`,
-      ),
-      searchCount(source, "issues", `${author} is:pr`),
-      searchCount(source, "issues", `${author} is:issue`),
-      options.showMerged
-        ? searchCount(source, "issues", `${author} is:pr is:merged`)
-        : 0,
-      options.showContributedRepositories
-        ? publicContributedRepositories(source)
-        : undefined,
-    ]);
+  const [
+    repos,
+    commits,
+    prs,
+    issues,
+    merged,
+    contributedTo,
+    reviewed,
+    followers,
+  ] = await Promise.all([
+    publicRepositories(source),
+    searchCount(
+      source,
+      "commits",
+      options.allCommits ? author : `${author} author-date:${date}`,
+    ),
+    searchCount(source, "issues", `${author} is:pr`),
+    searchCount(source, "issues", `${author} is:issue`),
+    options.showMerged
+      ? searchCount(source, "issues", `${author} is:pr is:merged`)
+      : 0,
+    options.showContributedRepositories
+      ? publicContributedRepositories(source)
+      : undefined,
+    options.includeRank || options.showReviewed
+      ? searchCount(
+          source,
+          "issues",
+          `reviewed-by:${username} -author:${username} is:pr is:public`,
+        ).catch(() => undefined)
+      : undefined,
+    options.includeRank
+      ? publicFollowers(source).catch(() => undefined)
+      : undefined,
+  ]);
 
+  const totalStars = repos.repos.reduce(
+    (sum, repo) => sum + count(repo["stargazers_count"]),
+    0,
+  );
+  const rank =
+    repos.complete && reviewed !== undefined && followers !== undefined
+      ? calculateRank({
+          all_commits: options.allCommits,
+          commits,
+          prs,
+          issues,
+          // Public search counts distinct PRs reviewed, rather than review events.
+          reviews: reviewed,
+          repos: repos.repos.length,
+          stars: totalStars,
+          followers,
+        })
+      : undefined;
   const unavailable = new Set([
     "contributions",
     "all_time_contribs",
@@ -298,9 +344,14 @@ export async function publicStats(
     "discussions_started",
     "discussions_answered",
     "prs_commented",
-    "prs_reviewed",
     "issues_commented",
   ]);
+  if (rank === undefined) {
+    unavailable.add("rank");
+  }
+  if (reviewed === undefined) {
+    unavailable.add("prs_reviewed");
+  }
   if (contributedTo === undefined) {
     unavailable.add("contribs");
   }
@@ -314,10 +365,7 @@ export async function publicStats(
     unavailable,
     stats: {
       name: options.displayName,
-      totalStars: repos.repos.reduce(
-        (sum, repo) => sum + count(repo["stargazers_count"]),
-        0,
-      ),
+      totalStars,
       totalCommits: commits,
       totalPRs: prs,
       totalIssues: issues,
@@ -332,10 +380,10 @@ export async function publicStats(
       totalDiscussionsAnswered: 0,
       allTimeContributedTo: 0,
       totalPRsCommented: 0,
-      totalPRsReviewed: 0,
+      totalPRsReviewed: reviewed ?? 0,
       totalIssuesCommented: 0,
       totalContributions: 0,
-      rank: { level: "", percentile: 100 },
+      rank: rank ?? { level: "", percentile: 100 },
     },
   };
 }

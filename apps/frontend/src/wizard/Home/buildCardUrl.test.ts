@@ -59,6 +59,37 @@ describe("buildCardUrl", () => {
     );
   });
 
+  it("requests the public additional stats from the personal Worker", () => {
+    const result = buildCardUrl(
+      USER_ID,
+      CardType.STATS,
+      { ...baseOptions, showAllStats: true },
+      true,
+    );
+
+    expect(new URLSearchParams(result.toString()).get("show")).toBe(
+      "prs_merged,prs_merged_percentage,prs_reviewed",
+    );
+  });
+
+  it.each([
+    ["Percentile", "percentile", "rank_icon=percentile"],
+    ["GitHub", "github", "rank_icon=github"],
+    ["None", "hide_rank", "hide_rank=true"],
+  ])("includes the personal %s progress style", (label, value, query) => {
+    const result = buildCardUrl(
+      USER_ID,
+      CardType.STATS,
+      {
+        ...baseOptions,
+        selectedStatsRank: { id: 2, value, label },
+      },
+      true,
+    );
+
+    expect(result.toString()).toBe(`?username=john&${query}`);
+  });
+
   it("builds top-langs suffix", () => {
     const result = buildCardUrl(USER_ID, CardType.TOP_LANGS, {
       ...baseOptions,

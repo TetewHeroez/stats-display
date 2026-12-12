@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-test("selecting 'None' progress style hides the rank circle", async ({
+test("updates the preview when the Stats progress style changes", async ({
   page,
 }) => {
   await page.goto("");
 
-  // Stage 0 -> 2: go to customization
   await page.getByRole("button", { name: "Modify Parameters" }).click();
   // Scoped to the page content: Astro's dev toolbar has headings of its own.
   await expect(
@@ -15,15 +14,20 @@ test("selecting 'None' progress style hides the rank circle", async ({
   const preview = page.locator("#svg-wrapper");
   const rankCircle = preview.locator('[data-testid="rank-circle"]');
 
-  // Default "Rank" progress style renders the rank circle.
-  await expect(preview).toBeAttached();
-  await expect(rankCircle).toHaveCount(1);
+  await expect(rankCircle.getByTestId("level-rank-icon")).toHaveText(
+    /^\s*[SABC][+-]?\s*$/,
+  );
 
-  // Scoped: the site header has a theme combobox of its own.
-  await page
-    .locator("main")
-    .getByRole("combobox")
-    .selectOption({ label: "None" });
+  const progressStyle = page.getByRole("combobox", { name: "Progress Style" });
+  await progressStyle.selectOption({ label: "Percentile" });
+  await expect(rankCircle.getByTestId("percentile-rank-value")).toHaveText(
+    /^\s*\d+\.\d%\s*$/,
+  );
 
+  await progressStyle.selectOption({ label: "GitHub" });
+  await expect(rankCircle.getByTestId("github-rank-icon")).toBeAttached();
+
+  await progressStyle.selectOption({ label: "None" });
   await expect(rankCircle).toHaveCount(0);
+  await expect(preview.getByTestId("commits")).toBeAttached();
 });

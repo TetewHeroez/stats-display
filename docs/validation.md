@@ -121,3 +121,9 @@ Versi Worker `f9ae6e29-3f12-4af3-9303-3bb5cbe8150b` menghasilkan SVG valid HTTP 
 ## Cache preview wizard
 
 7 Desember 2026 UTC. Dengan SVG biru lama di cache HTTP Chromium selama satu jam, wizard lama masih memakai warna lama. Build baru memuat ulang Streak dan Combined dari Worker ketika halaman dibuka pada profil browser yang sama. Permintaan preview menggunakan `cache: "no-store"` di browser. Pemeriksaan Step 1 di versi Worker `a6ffa8a5-cc4f-4e40-bb23-30f8ed6d378d` menampilkan cincin hijau, api biru, dan angka putih pada kedua preview mode gelap. Build, typecheck, lint, 57 tes terkait, dan sembilan SVG acuan lulus.
+
+## Rank dan statistik tambahan
+
+13 Desember 2026 WIB. Worker lokal menghasilkan SVG GitHub Stats bertema gelap dengan rank C+ dari data publik dan menghilangkan cincin ketika `hide_rank=true`. Chromium memverifikasi rank di Select Card, persentil di Customize dan Display Card, serta `rank_icon=percentile` pada Markdown yang disalin. Di preview dengan data contoh, Chromium juga memeriksa ikon GitHub, pilihan None, dan tiga baris statistik PR tambahan.
+
+Build wizard personal, typecheck, lint, 83 tes terkait, dan sembilan SVG acuan lulus. Snapshot backend Top Languages diperbarui agar sesuai dengan jarak antarkolom 200 px pada layout compact selebar 420 px. Suite penuh lulus 885 dari 885 tes dengan Node 24. Wrangler dry run lulus dengan bundle 77,67 KiB setelah gzip. Pengukuran CPU dan verifikasi deployment untuk revisi rank masih terbuka.

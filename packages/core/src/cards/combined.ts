@@ -10,6 +10,7 @@ export const combinedCardDefaults = {
     show_icons: true,
     include_all_commits: true,
     card_width: PANEL_WIDTH,
+    hide_rank: true,
   },
   languages: {
     layout: "compact",

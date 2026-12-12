@@ -300,18 +300,24 @@ export function CustomizeStage({
             }}
           />
         )}
-        {!PERSONAL_MODE && cardType === CardType.STATS && (
+        {cardType === CardType.STATS && (
           <CheckboxSection
-            title="Show All Stats?"
-            text="Show all available statistics."
-            question="Show all stats?"
+            title={PERSONAL_MODE ? "Show Additional Stats?" : "Show All Stats?"}
+            text={
+              PERSONAL_MODE
+                ? "Show merged pull requests, merge percentage, and pull requests reviewed."
+                : "Show all available statistics."
+            }
+            question={
+              PERSONAL_MODE ? "Show additional stats?" : "Show all stats?"
+            }
             checked={showAllStats}
             onCheckedChange={(checked) => {
               onOptionChange("showAllStats", checked);
             }}
           />
         )}
-        {!PERSONAL_MODE && cardType === CardType.STATS && (
+        {cardType === CardType.STATS && (
           <StatsRankSection
             selectedOption={selectedStatsRank}
             onOptionChange={(option) => {

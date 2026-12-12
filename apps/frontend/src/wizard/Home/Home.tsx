@@ -121,7 +121,7 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
   // string), but memoizing keeps it safe to pass as a prop if any of them are
   // ever wrapped in React.memo.
   const cardBuilder = useMemo(
-    () => buildCardUrl(userId, selectedCard, cardOptions),
+    () => buildCardUrl(userId, selectedCard, cardOptions, PERSONAL_MODE),
     [userId, selectedCard, cardOptions],
   );
 

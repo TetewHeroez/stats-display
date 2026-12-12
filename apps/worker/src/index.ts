@@ -155,7 +155,11 @@ async function publicSvg(
     (CacheStorage & { default?: Cache }) | undefined;
   const cache = ttl > 0 ? storage?.default : undefined;
   const cacheVersion =
-    route === "combined" || route === "streak" ? "public-v4" : "public-v1";
+    route === "combined" || route === "streak"
+      ? "public-v4"
+      : route === "stats"
+        ? "public-v2"
+        : "public-v1";
   const key = new URL(
     `/api/cache/${cacheVersion}/${username}/${route}`,
     url.origin,
@@ -182,9 +186,12 @@ async function publicSvg(
   }
 
   let body: string;
+  let cacheable = true;
   switch (card.route) {
     case "stats": {
       const statsOptions = card.options;
+      const includeRank = !statsOptions.hide_rank;
+      const showReviewed = statsOptions.show?.includes("prs_reviewed") ?? false;
       const { stats, unavailable } = await publicStats(github, {
         displayName: project.displayName,
         allCommits: statsOptions.include_all_commits ?? false,
@@ -194,10 +201,19 @@ async function publicSvg(
           statsOptions.show?.some(
             (name) => name === "prs_merged" || name === "prs_merged_percentage",
           ) ?? false,
+        showReviewed,
+        includeRank,
       });
+      const rankUnavailable = includeRank && unavailable.has("rank");
+      cacheable =
+        !rankUnavailable && !(showReviewed && unavailable.has("prs_reviewed"));
       body = renderStatsCard(
         stats,
-        { ...statsOptions, hide_rank: true, unavailable_stats: unavailable },
+        {
+          ...statsOptions,
+          hide_rank: !includeRank || rankUnavailable,
+          unavailable_stats: unavailable,
+        },
         username,
       );
       break;
@@ -238,8 +254,13 @@ async function publicSvg(
     }
   }
 
-  const response = svgResponse(body, 200, ttl, card.route === "combined");
-  if (cache) {
+  const response = svgResponse(
+    body,
+    200,
+    cacheable ? ttl : 0,
+    card.route === "combined",
+  );
+  if (cache && cacheable) {
     ctx.waitUntil(
       cache.put(cacheRequest, response.clone()).catch(() => undefined),
     );

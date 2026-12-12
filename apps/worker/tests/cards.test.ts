@@ -28,6 +28,7 @@ const env = { GITHUB_USERNAME: "tetewheroez", ASSETS: { fetch: assetFetch } };
 const upstreamFetch = vi.fn<typeof fetch>();
 let expectedAuthorization: string | null;
 let contributedRepositoriesResponse: unknown;
+let followers: number | undefined;
 
 function request(path: string, method = "GET", publicToken?: string) {
   const bindings = publicToken
@@ -89,6 +90,7 @@ function calendar(year: string, omitDate?: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   expectedAuthorization = null;
+  followers = 10;
   contributedRepositoriesResponse = {
     data: { user: { repositoriesContributedTo: { totalCount: 6 } } },
   };
@@ -154,6 +156,8 @@ beforeEach(() => {
         expect(requestBody.query).toContain("totalCount");
         return Promise.resolve(Response.json(contributedRepositoriesResponse));
       }
+      case "/users/tetewheroez":
+        return Promise.resolve(Response.json({ followers }));
       case "/users/tetewheroez/repos":
         return Promise.resolve(
           Response.json([
@@ -177,8 +181,14 @@ beforeEach(() => {
         return Promise.resolve(search(78));
       case "/search/issues": {
         const query = url.searchParams.get("q") ?? "";
-        expect(query).toContain("author:tetewheroez");
         expect(query).toContain("is:public");
+        if (query.includes("reviewed-by:")) {
+          expect(query).toBe(
+            "reviewed-by:tetewheroez -author:tetewheroez is:pr is:public",
+          );
+          return Promise.resolve(search(3));
+        }
+        expect(query).toContain("author:tetewheroez");
         return Promise.resolve(
           search(
             query.includes("is:merged") ? 12 : query.includes("is:pr") ? 17 : 9,
@@ -224,7 +234,8 @@ describe("personal public Worker cards", () => {
       expect(statsSvg).toMatch(/data-testid="prs_merged"\s*>12</);
       expect(statsSvg).toMatch(/data-testid="contribs"\s*>N\/A</);
       expect(statsSvg).toMatch(/data-testid="contributions"\s*>N\/A</);
-      expect(statsSvg).not.toContain("Rank:");
+      expect(statsSvg).toContain("Rank: B-");
+      expect(statsSvg).toContain('data-testid="rank-circle"');
       const languageSvg = await languages.text();
       expect(languageSvg).toContain("TypeScript");
       expect(languageSvg).toContain("CSS");
@@ -232,9 +243,37 @@ describe("personal public Worker cards", () => {
       const pinSvg = await pinned.text();
       expect(pinSvg).toContain("tetewheroez/stats-display");
       expect(pinSvg).toContain("A public repository");
-      expect(upstreamFetch).toHaveBeenCalledTimes(8);
+      expect(upstreamFetch).toHaveBeenCalledTimes(10);
     },
   );
+
+  it("renders percentile rank and the count of reviewed public PRs", async () => {
+    const response = await request(
+      "/api/stats?rank_icon=percentile&show=prs_reviewed",
+    );
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toMatch(/data-testid="percentile-rank-value"[^>]*>\s*69\.3%/);
+    expect(body).toMatch(/data-testid="prs_reviewed"\s*>3</);
+    expect(upstreamFetch).toHaveBeenCalledTimes(6);
+  });
+
+  it("skips fetching rank metrics when rank is explicitly hidden", async () => {
+    const response = await request("/api?hide_rank=true&rank_icon=github");
+    expect(response.status).toBe(200);
+    expect(await response.text()).not.toContain('data-testid="rank-circle"');
+    expect(upstreamFetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps the available stats and skips caching if a rank input is missing", async () => {
+    followers = undefined;
+    const response = await request("/api?rank_icon=github");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body = await response.text();
+    expect(body).toMatch(/data-testid="commits"\s*>78</);
+    expect(body).not.toContain('data-testid="rank-circle"');
+  });
 
   it.each([
     ["/api?username=another-account", 400],
@@ -356,10 +395,10 @@ describe("personal public Worker cards", () => {
     expect(languageSvg).not.toContain("PRIVATE_LANGUAGE_FIXTURE");
     expect(languageSvg).not.toContain(token);
     expect(await pinned.text()).not.toContain(token);
-    expect(upstreamFetch).toHaveBeenCalledTimes(7);
+    expect(upstreamFetch).toHaveBeenCalledTimes(9);
     const denied = await request("/api?username=another-account", "GET", token);
     expect(denied.status).toBe(400);
-    expect(upstreamFetch).toHaveBeenCalledTimes(7);
+    expect(upstreamFetch).toHaveBeenCalledTimes(9);
   });
 
   it("keeps the REST stats when GitHub rejects the optional repository count", async () => {
@@ -494,6 +533,7 @@ describe("personal public Worker cards", () => {
       decodeURIComponent(data ?? ""),
     );
     expect(svgs[0]).toContain("TetewHeroez");
+    expect(svgs[0]).not.toContain('data-testid="rank-circle"');
     expect(svgs[1]).toContain("Most Used Languages");
     expect(svgs[1]).toContain('viewBox="0 0 340 195"');
     expect(body).toMatch(

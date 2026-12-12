@@ -11,6 +11,7 @@ export function buildCardUrl(
   userId: string,
   selectedCard: CardType,
   options: CardOptions,
+  personalMode = false,
 ): CardUrlBuilder {
   const {
     selectedUserId,
@@ -55,7 +56,9 @@ export function buildCardUrl(
       }
       if (showAllStats) {
         url = url.show(
-          "reviews,discussions_started,discussions_answered,prs_merged,prs_merged_percentage,prs_commented,prs_reviewed,issues_commented,contributions,all_time_contribs",
+          personalMode
+            ? "prs_merged,prs_merged_percentage,prs_reviewed"
+            : "reviews,discussions_started,discussions_answered,prs_merged,prs_merged_percentage,prs_commented,prs_reviewed,issues_commented,contributions,all_time_contribs",
         );
       }
       if (showIcons) {

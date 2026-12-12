@@ -104,9 +104,6 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
         if (preview.pathname === "/api/pin") {
           preview.searchParams.set("repo", DEMO_REPO);
         }
-        if (preview.pathname === "/api") {
-          preview.searchParams.set("hide_rank", "true");
-        }
         body = (await renderCard(preview.href)).content;
       } else if (stage === 4 && !isAuthenticated) {
         const res = await axios.get<string>(url);
