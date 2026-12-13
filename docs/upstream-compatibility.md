@@ -50,7 +50,7 @@ GitHub Stats Card memakai rumus rank Extended dengan data publik. Masukan review
 
 `/api/wakatime` memakai profil publik proyek `tetewheroez` atau profil yang ditetapkan operator lewat `WAKATIME_USERNAME`. Parameter `username` hanya boleh berisi username profil proyek. Worker mengambil statistik bahasa dari API WakaTime dengan rentang publik profil tersebut. Renderer Extended mendukung layout Default dan Compact, progres yang dapat disembunyikan, format durasi atau persentase, judul, jumlah bahasa, dan animasi. [WakaTime Stats API](https://wakatime.com/developers#stats)
 
-Kedua kartu memuat sumber publik proyek pada **Select Card** dan **Display Card**. Tahap kustomisasi dan tema memakai preview contoh berlabel. Pilih **Example data** untuk mengekspor SVG contoh melalui `demo=true`. Wizard menampilkan status sumber jika data publik belum tersedia.
+Gist Pin memuat sumber publik proyek pada **Select Card** dan **Display Card**. Tahap kustomisasi dan tema memakai preview contoh berlabel. Pilih **Example data** untuk mengekspor SVG contoh melalui `demo=true`. Wizard menampilkan status sumber jika data publik belum tersedia. Pada mode personal, WakaTime dapat diakses lewat `/api/wakatime`.
 
 ## Streak dan kartu gabungan
 

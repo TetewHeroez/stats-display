@@ -89,19 +89,19 @@ export function SelectCardStage({
           : cardUrl(CardType.GIST).gistId(DEMO_GIST),
         cardType: CardType.GIST,
       },
-      {
-        title: "WakaTime Card",
-        description: PERSONAL_MODE
-          ? "Public coding activity from the project WakaTime profile"
-          : "your coding activity from WakaTime",
-        demoCard: (PERSONAL_MODE
-          ? cardUrl(CardType.WAKATIME)
-          : cardUrl(CardType.WAKATIME).username(DEMO_WAKATIME_USER)
-        )
-          .langsCount(6)
-          .cardWidth(450),
-        cardType: CardType.WAKATIME,
-      },
+      ...(PERSONAL_MODE
+        ? []
+        : [
+            {
+              title: "WakaTime Card",
+              description: "your coding activity from WakaTime",
+              demoCard: cardUrl(CardType.WAKATIME)
+                .username(DEMO_WAKATIME_USER)
+                .langsCount(6)
+                .cardWidth(450),
+              cardType: CardType.WAKATIME,
+            },
+          ]),
     ],
     [userId],
   );
