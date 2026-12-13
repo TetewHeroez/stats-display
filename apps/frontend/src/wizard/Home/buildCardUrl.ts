@@ -8,22 +8,12 @@ import type { CardUrlBuilder } from "../models/CardUrl";
 import type { CardOptions } from "./cardOptions";
 
 export const PUBLIC_GIST_ID = /^[a-f0-9]{1,32}$/;
-export const PUBLIC_WAKATIME_USERNAME = /^(?!current$)\w[\w.-]{0,63}$/i;
 
 export function publicGistId(value: string): string {
   const input = value.trim();
   const gistUrl =
     /^https:\/\/gist\.github\.com\/([^/?#]+)(?:\/([^/?#]+))?/i.exec(input);
   return (gistUrl?.[2] ?? gistUrl?.[1] ?? input).toLowerCase();
-}
-
-export function publicWakatimeUsername(value: string): string {
-  const input = value.trim();
-  const profileUrl =
-    /^https:\/\/(?:www\.)?wakatime\.com\/@([^/?#]+)\/?(?:[?#].*)?$/i.exec(
-      input,
-    );
-  return profileUrl?.[1] ?? input.replace(/^@(?=.)/, "");
 }
 
 export function buildCardUrl(
@@ -194,13 +184,10 @@ export function buildCardUrl(
 
     case CardType.WAKATIME: {
       let url = cardUrl(CardType.WAKATIME);
-      const username = personalMode
-        ? publicWakatimeUsername(wakatimeUser)
-        : wakatimeUser;
       if (personalMode && wakatimeSource === "example") {
         url = url.demo();
-      } else if (username) {
-        url = url.username(username);
+      } else if (!personalMode && wakatimeUser) {
+        url = url.username(wakatimeUser);
       }
       if (selectedWakatimeLayout !== WAKATIME_DEFAULT_LAYOUT) {
         if (selectedWakatimeLayout.value === "hide_progress") {

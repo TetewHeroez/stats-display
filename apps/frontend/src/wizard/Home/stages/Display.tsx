@@ -31,7 +31,7 @@ const sourceHelp = new Map([
   ],
   [
     "/api/wakatime",
-    "Enter a public WakaTime username with coding activity and languages shared, or switch to Example data.",
+    "The project WakaTime profile needs public coding activity and language stats. You can also switch to Example data.",
   ],
 ]);
 

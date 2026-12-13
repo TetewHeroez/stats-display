@@ -48,9 +48,9 @@ GitHub Stats Card memakai rumus rank Extended dengan data publik. Masukan review
 
 `/api/gist` menampilkan metadata Gist publik milik akun GitHub proyek. Parameter `id` memilih Gist tertentu. Jika ID kosong, Worker memilih Gist publik pertama dari daftar GitHub. Opsi `show_owner`, tema, dan animasi memakai renderer Gist Extended. Jumlah bintang dan fork tampil `N/A` jika API tidak menyediakannya.
 
-`/api/wakatime` memakai username publik dari URL kartu atau variabel cadangan `WAKATIME_USERNAME`. Worker mengambil statistik bahasa dari API WakaTime dengan rentang publik profil tersebut. Renderer Extended mendukung layout Default dan Compact, progres yang dapat disembunyikan, format durasi atau persentase, judul, jumlah bahasa, dan animasi. [WakaTime Stats API](https://wakatime.com/developers#stats)
+`/api/wakatime` memakai profil publik proyek `tetewheroez` atau profil yang ditetapkan operator lewat `WAKATIME_USERNAME`. Parameter `username` hanya boleh berisi username profil proyek. Worker mengambil statistik bahasa dari API WakaTime dengan rentang publik profil tersebut. Renderer Extended mendukung layout Default dan Compact, progres yang dapat disembunyikan, format durasi atau persentase, judul, jumlah bahasa, dan animasi. [WakaTime Stats API](https://wakatime.com/developers#stats)
 
-Kedua kartu mendukung `demo=true` untuk SVG contoh yang dapat disalin atau diunduh. Wizard memilih **Example data** saat pertama kali membuka kartu. Pada mode publik, **Display Card** menampilkan petunjuk untuk mengganti sumber bila SVG tidak tersedia.
+Kedua kartu memuat sumber publik proyek pada **Select Card** dan **Display Card**. Tahap kustomisasi dan tema memakai preview contoh berlabel. Pilih **Example data** untuk mengekspor SVG contoh melalui `demo=true`. Wizard menampilkan status sumber jika data publik belum tersedia.
 
 ## Streak dan kartu gabungan
 

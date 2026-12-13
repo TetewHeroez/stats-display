@@ -16,9 +16,9 @@ const baseOptions: CardOptions = {
   selectedUserId: "john",
   repo: "repo1",
   gist: "gist1",
-  gistSource: "example",
+  gistSource: "public",
   wakatimeUser: "wakaUser",
-  wakatimeSource: "example",
+  wakatimeSource: "public",
   selectedStatsRank: STATS_DEFAULT_RANK,
   selectedLanguagesLayout: LANGUAGES_DEFAULT_LAYOUT,
   selectedWakatimeLayout: WAKATIME_DEFAULT_LAYOUT,
@@ -162,9 +162,14 @@ describe("buildCardUrl", () => {
     [CardType.GIST, "/gist", "gist_card"],
     [CardType.WAKATIME, "/wakatime", "wakatime_card"],
   ])(
-    "uses a hosted example for %s in personal mode",
+    "uses a hosted example for %s only when explicitly selected",
     (card, path, filename) => {
-      const result = buildCardUrl(USER_ID, card, baseOptions, true);
+      const result = buildCardUrl(
+        USER_ID,
+        card,
+        { ...baseOptions, gistSource: "example", wakatimeSource: "example" },
+        true,
+      );
 
       expect(result.toString()).toBe(`${path}?demo=true`);
       expect(result.filename()).toBe(filename);
@@ -175,7 +180,7 @@ describe("buildCardUrl", () => {
     const result = buildCardUrl(
       USER_ID,
       CardType.GIST,
-      { ...baseOptions, gist: "", gistSource: "public" },
+      { ...baseOptions, gist: "" },
       true,
     );
 
@@ -189,7 +194,6 @@ describe("buildCardUrl", () => {
       {
         ...baseOptions,
         gist: "https://gist.github.com/tetewheroez/ABC123/revision#example",
-        gistSource: "public",
         enableAnimations: false,
         showOwner: true,
       },
@@ -215,14 +219,12 @@ describe("buildCardUrl", () => {
     );
   });
 
-  it("lets the personal WakaTime endpoint set the profile", () => {
+  it("uses the fixed project WakaTime profile and retains display options", () => {
     const result = buildCardUrl(
       USER_ID,
       CardType.WAKATIME,
       {
         ...baseOptions,
-        wakatimeUser: "",
-        wakatimeSource: "public",
         selectedWakatimeLayout: {
           id: 3,
           value: "hide_progress",
@@ -237,31 +239,6 @@ describe("buildCardUrl", () => {
     expect(result.toString()).toBe(
       "/wakatime?hide_progress=true&card_width=315&langs_count=4&display_format=percent",
     );
-  });
-
-  it.each([
-    "@actual-profile",
-    "https://wakatime.com/@actual-profile/?ref=wizard",
-  ])("uses the requested public WakaTime profile from %s", (input) => {
-    const result = buildCardUrl(
-      USER_ID,
-      CardType.WAKATIME,
-      { ...baseOptions, wakatimeUser: input, wakatimeSource: "public" },
-      true,
-    );
-
-    expect(result.toString()).toBe("/wakatime?username=actual-profile");
-  });
-
-  it("keeps a malformed WakaTime profile separate from the configured default", () => {
-    const result = buildCardUrl(
-      USER_ID,
-      CardType.WAKATIME,
-      { ...baseOptions, wakatimeUser: "@", wakatimeSource: "public" },
-      true,
-    );
-
-    expect(result.toString()).toBe("/wakatime?username=%40");
   });
 
   it("adds non-default layouts", () => {

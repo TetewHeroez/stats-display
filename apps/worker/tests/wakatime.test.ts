@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { calendarYear } from "../src/index.js";
 
 const profile = "project-member";
+const projectUsername = "tetewheroez";
 const language = {
   name: "TypeScript",
   text: "34 mins",
@@ -19,13 +20,15 @@ const stats = {
 };
 const upstream = vi.fn<typeof fetch>();
 
-function request(path: string, configuredUsername = profile) {
+function request(path: string, configuredUsername: string | null = profile) {
   return worker.fetch(
     new Request(`https://stats.example.test/api/wakatime${path}`),
     {
-      GITHUB_USERNAME: "tetewheroez",
+      GITHUB_USERNAME: projectUsername,
       GITHUB_PUBLIC_READ_TOKEN: "github_pat_FIXTURE_NOT_FOR_WAKATIME",
-      WAKATIME_USERNAME: configuredUsername,
+      ...(configuredUsername === null
+        ? {}
+        : { WAKATIME_USERNAME: configuredUsername }),
       ASSETS: { fetch: vi.fn() },
     },
     {
@@ -98,7 +101,7 @@ describe("WakaTime card", () => {
   });
 
   it("rejects a WakaTime username alongside the example flag", async () => {
-    const response = await request("?demo=true&username=public-member");
+    const response = await request(`?demo=true&username=${profile}`);
 
     expect(response.status).toBe(400);
     expect(await response.text()).toContain(
@@ -120,17 +123,23 @@ describe("WakaTime card", () => {
     expect(upstream).toHaveBeenCalledOnce();
   });
 
-  it("looks up a supplied public username without a configured default", async () => {
-    mockProfile("public-member_1");
+  it.each([null, "", "   "])(
+    "uses the project username when the operator override is absent or blank",
+    async (configuredUsername) => {
+      mockProfile(projectUsername);
 
-    const response = await request("?username=public-member_1", "");
+      expect((await request("", configuredUsername)).status).toBe(200);
+      const explicit = await request(
+        `?username=${projectUsername}`,
+        configuredUsername,
+      );
+      expect(explicit.status).toBe(200);
+      expect(await explicit.text()).toContain("TypeScript");
+      expect(upstream).toHaveBeenCalledTimes(2);
+    },
+  );
 
-    expect(response.status).toBe(200);
-    expect(await response.text()).toContain("TypeScript");
-    expect(upstream).toHaveBeenCalledOnce();
-  });
-
-  it("caches public cards for the selected profile, independent of the default", async () => {
+  it("scopes cached results to the project profile configured by the operator", async () => {
     const entries = new Map<string, Response>();
     vi.stubGlobal("caches", {
       default: {
@@ -153,19 +162,19 @@ describe("WakaTime card", () => {
     });
 
     expect(await (await request("")).text()).toContain("TypeScript");
-    expect(await (await request("?username=public-member")).text()).toContain(
-      "Python",
-    );
-    expect(await (await request(`?username=${profile}`, "")).text()).toContain(
+    expect(await (await request(`?username=${profile}`)).text()).toContain(
       "TypeScript",
     );
-    expect(await (await request("", "public-member")).text()).toContain(
+    expect(await (await request("", " public-member ")).text()).toContain(
       "Python",
     );
+    expect((await request("?username=public-member")).status).toBe(400);
     expect(upstream).toHaveBeenCalledTimes(2);
   });
 
   it.each([
+    "?username=another-public-profile",
+    `?username=${projectUsername}`,
     "?username=..",
     "?username=Current",
     "?username=%40someone",
@@ -178,8 +187,15 @@ describe("WakaTime card", () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
-  it("returns an explanatory SVG if no WakaTime profile is configured", async () => {
-    const response = await request("", "");
+  it("rejects alternate usernames when the operator override is absent", async () => {
+    const response = await request(`?username=${profile}`, null);
+
+    expect(response.status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("returns an explanatory SVG if the operator configures an invalid profile", async () => {
+    const response = await request("", "current");
     expect(response.status).toBe(404);
     expect(await response.text()).toContain(
       "No public WakaTime profile is configured.",

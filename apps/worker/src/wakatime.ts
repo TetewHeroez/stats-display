@@ -4,10 +4,6 @@ import { RequestError } from "./http.js";
 
 const WAKATIME_USERNAME = /^[\w][\w.-]{0,63}$/;
 
-export function isWakaTimeUsername(value: string): boolean {
-  return WAKATIME_USERNAME.test(value) && value.toLowerCase() !== "current";
-}
-
 function unavailable(): RequestError {
   return new RequestError(503, "WakaTime data is temporarily unavailable.");
 }
@@ -57,9 +53,12 @@ function publicLanguage(
 }
 
 export async function publicWakaTimeStats(
-  username: string | undefined,
+  username: string,
 ): Promise<WakaTimeCardData> {
-  if (!username || !isWakaTimeUsername(username)) {
+  if (
+    !WAKATIME_USERNAME.test(username) ||
+    username.toLowerCase() === "current"
+  ) {
     throw new RequestError(404, "No public WakaTime profile is configured.");
   }
   const url = new URL(

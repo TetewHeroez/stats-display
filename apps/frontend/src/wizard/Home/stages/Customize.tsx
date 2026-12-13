@@ -11,6 +11,7 @@ import {
   PERSONAL_CONTRIBUTIONS_FROM,
   PERSONAL_CONTRIBUTION_HISTORY_YEARS,
   PERSONAL_MODE,
+  PERSONAL_USERNAME,
   PUBLIC_PIN_REPOSITORIES,
 } from "../../../personal";
 import { useIsAuthenticated } from "../../../redux/selectors/userSelectors";
@@ -31,12 +32,7 @@ import {
 } from "../../models/CardType";
 import type { CardUrlBuilder } from "../../models/CardUrl";
 import type { StageIndex } from "../../models/Stage";
-import {
-  PUBLIC_GIST_ID,
-  PUBLIC_WAKATIME_USERNAME,
-  publicGistId,
-  publicWakatimeUsername,
-} from "../buildCardUrl";
+import { PUBLIC_GIST_ID, publicGistId } from "../buildCardUrl";
 import type { CardOptions } from "../cardOptions";
 
 /**
@@ -77,8 +73,8 @@ export function CustomizeStage({
   const isAuthenticated = useIsAuthenticated();
   const yearId = useId();
   const dataSourceId = useId();
-  const publicProfileId = useId();
-  const publicProfileHintId = useId();
+  const gistId = useId();
+  const gistHintId = useId();
   const hasStreak =
     cardType === CardType.STREAK || cardType === CardType.COMBINED;
   const [currentYear] = useState(() => new Date().getUTCFullYear());
@@ -113,13 +109,8 @@ export function CustomizeStage({
 
   const isGist = cardType === CardType.GIST;
   const dataSource = isGist ? gistSource : wakatimeSource;
-  const publicProfile = isGist ? gist : wakatimeUser;
-  const profileValue = isGist
-    ? publicGistId(publicProfile)
-    : publicWakatimeUsername(publicProfile);
-  const profilePattern = isGist ? PUBLIC_GIST_ID : PUBLIC_WAKATIME_USERNAME;
-  const invalidPublicProfile =
-    profileValue !== "" && !profilePattern.test(profileValue);
+  const invalidGist =
+    gist.trim() !== "" && !PUBLIC_GIST_ID.test(publicGistId(gist));
 
   return (
     <div className="w-full flex flex-wrap">
@@ -271,51 +262,45 @@ export function CustomizeStage({
                 );
               }}
             >
-              <option value="example">Example data</option>
               <option value="public">
-                {isGist ? "Public GitHub Gist" : "Public WakaTime profile"}
+                {isGist ? "Public GitHub Gist" : "Project WakaTime profile"}
               </option>
+              <option value="example">Example data</option>
             </select>
+            {!isGist && dataSource === "public" && (
+              <p className="mt-2">
+                The card uses the public WakaTime profile configured for this
+                project.
+              </p>
+            )}
           </Section>
         )}
-        {PERSONAL_MODE &&
-          (isGist || cardType === CardType.WAKATIME) &&
-          dataSource === "public" && (
-            <Section
-              title={isGist ? "Gist ID" : "WakaTime Username"}
-              titleId={publicProfileId}
-            >
-              <p>
-                {isGist
-                  ? "Enter a public Gist ID or paste a Gist URL owned by this GitHub account. Leave blank to use the first public Gist."
-                  : "Enter a public WakaTime username or paste its profile URL. Leave blank to use the configured profile."}
+        {PERSONAL_MODE && isGist && dataSource === "public" && (
+          <Section title="Gist ID" titleId={gistId}>
+            <p>
+              Use a public Gist owned by <strong>{PERSONAL_USERNAME}</strong>.
+              Enter the ID or paste a Gist URL. Leave blank to use the first
+              public Gist.
+            </p>
+            <input
+              aria-labelledby={gistId}
+              aria-invalid={invalidGist || undefined}
+              aria-describedby={invalidGist ? gistHintId : undefined}
+              className="input mt-2 w-3/4 min-w-48 max-w-xl"
+              type="text"
+              value={gist}
+              placeholder="Use first public Gist"
+              onChange={(event) => {
+                onOptionChange("gist", event.target.value);
+              }}
+            />
+            {invalidGist && (
+              <p id={gistHintId} className="mt-2 text-error">
+                Use a hexadecimal Gist ID or a gist.github.com URL.
               </p>
-              <input
-                aria-labelledby={publicProfileId}
-                aria-invalid={invalidPublicProfile || undefined}
-                aria-describedby={
-                  invalidPublicProfile ? publicProfileHintId : undefined
-                }
-                className="input mt-2 w-3/4 min-w-48 max-w-xl"
-                type="text"
-                value={publicProfile}
-                placeholder={isGist ? "Use first public Gist" : "@username"}
-                onChange={(event) => {
-                  onOptionChange(
-                    isGist ? "gist" : "wakatimeUser",
-                    event.target.value,
-                  );
-                }}
-              />
-              {invalidPublicProfile && (
-                <p id={publicProfileHintId} className="mt-2 text-error">
-                  {isGist
-                    ? "Use a hexadecimal Gist ID or a gist.github.com URL."
-                    : "Use a WakaTime username other than current. Enter up to 64 letters, numbers, underscores, dots, or hyphens, starting with a letter, number, or underscore."}
-                </p>
-              )}
-            </Section>
-          )}
+            )}
+          </Section>
+        )}
         {!PERSONAL_MODE && cardType === CardType.GIST && (
           <TextSection
             title="Repository"

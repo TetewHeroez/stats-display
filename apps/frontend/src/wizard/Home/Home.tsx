@@ -254,12 +254,12 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
                     publicCardSource === "example" ? (
                       "This card uses example data."
                     ) : (
-                      "This preview uses example data. Display Card loads the public source you selected."
+                      "This preview uses example data. Display Card loads public data for this project."
                     )
                   ) : (
                     <>
                       {stage === 1 || (stage === 2 && hasStreak)
-                        ? "Public GitHub data for "
+                        ? "Public data for "
                         : "This preview uses sample data. Finished cards use public GitHub data for "}
                       <strong>{PERSONAL_DISPLAY_NAME}</strong>.
                     </>

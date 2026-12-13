@@ -13,7 +13,7 @@ import { PERSONAL_MODE } from "../../personal";
 import { CardType } from "../models/CardType";
 import type { CardUrlBuilder } from "../models/CardUrl";
 
-import { PUBLIC_GIST_ID, PUBLIC_WAKATIME_USERNAME } from "./buildCardUrl";
+import { PUBLIC_GIST_ID } from "./buildCardUrl";
 
 /** Per-card metadata for the final display stage. */
 export interface CardDescriptor {
@@ -70,14 +70,9 @@ export function useCardDescriptor({
     const cardLink = themeBuilder.toApiUrl(HOST, CARD_PROTOCOL);
     const { searchParams } = new URL(cardLink);
     const gistId = searchParams.get("id") ?? "";
-    const wakatimeProfile = searchParams.get("username") ?? "";
     const isExample = searchParams.get("demo") === "true";
-    const publicGistLink = PUBLIC_GIST_ID.test(gistId)
-      ? `https://gist.github.com/${userId}/${gistId}`
-      : cardLink;
-    const publicWakatimeLink = PUBLIC_WAKATIME_USERNAME.test(wakatimeProfile)
-      ? `https://wakatime.com/@${wakatimeProfile}`
-      : cardLink;
+    const gistPath = PUBLIC_GIST_ID.test(gistId) ? `/${gistId}` : "";
+    const publicGistLink = `https://gist.github.com/${userId}${gistPath}`;
 
     const descriptors: Record<CardType, CardDescriptor> = {
       [CardType.STATS]: {
@@ -104,13 +99,13 @@ export function useCardDescriptor({
       },
       [CardType.GIST]: {
         guestHint: `Gist ID "${DEMO_GIST}"`,
-        link: PERSONAL_MODE ? publicGistLink : gistUrl,
+        link: PERSONAL_MODE ? (isExample ? cardLink : publicGistLink) : gistUrl,
         alt: isExample ? "GitHub Gist Pin example" : "GitHub Gist Pin",
       },
       [CardType.WAKATIME]: {
         guestHint: `WakaTime username "${DEMO_WAKATIME_USER}"`,
         link: PERSONAL_MODE
-          ? publicWakatimeLink
+          ? cardLink
           : `https://wakatime.com/@${wakatimeUser}`,
         alt: isExample ? "WakaTime example stats" : "WakaTime Stats",
       },

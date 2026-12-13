@@ -10,7 +10,7 @@ import {
   DEMO_USER,
   DEMO_WAKATIME_USER,
 } from "../../../constants.js";
-import { PERSONAL_MODE } from "../../../personal.js";
+import { PERSONAL_MODE, PERSONAL_USERNAME } from "../../../personal.js";
 import {
   useIsAuthenticated,
   useUserToken,
@@ -18,6 +18,14 @@ import {
 import { renderCard } from "../../renderCard.js";
 
 export type CardPreviewStatus = "loading" | "ready" | "unavailable" | "error";
+
+const unavailableProjectSources = new Map([
+  ["/api/gist", `No public Gists found for ${PERSONAL_USERNAME}.`],
+  [
+    "/api/wakatime",
+    "The project WakaTime profile has no public stats available.",
+  ],
+]);
 
 interface SvgInlineProps {
   url: string;
@@ -42,8 +50,11 @@ export function SvgInline(props: SvgInlineProps): JSX.Element | null {
   } = props;
 
   const [svg, setSvg] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState<CardPreviewStatus>("loading");
   const containerRef = useRef<HTMLDivElement>(null);
+  const sourceNotice = PERSONAL_MODE
+    ? unavailableProjectSources.get(new URL(url).pathname)
+    : undefined;
 
   const setContainer = useCallback<RefCallback<HTMLDivElement>>(
     (node) => {
@@ -67,6 +78,11 @@ export function SvgInline(props: SvgInlineProps): JSX.Element | null {
   useEffect(() => {
     let isCurrent = true;
 
+    const reportStatus = (nextStatus: CardPreviewStatus) => {
+      setStatus(nextStatus);
+      onStatusChange?.(nextStatus);
+    };
+
     const loadSvg = async () => {
       const config: Record<string, string | undefined> = {
         FETCH_MULTI_PAGE_STARS: "10",
@@ -75,8 +91,7 @@ export function SvgInline(props: SvgInlineProps): JSX.Element | null {
 
       loadConfigFromEnv(config);
 
-      setLoaded(false);
-      onStatusChange?.("loading");
+      reportStatus("loading");
 
       let body: string;
 
@@ -93,14 +108,9 @@ export function SvgInline(props: SvgInlineProps): JSX.Element | null {
       const hasStreak =
         preview.pathname === "/api/streak" ||
         preview.pathname === "/api/combined";
-      const useSelectionSample =
-        preview.pathname === "/api/gist" ||
-        preview.pathname === "/api/wakatime";
       if (
         PERSONAL_MODE &&
-        (stage === 4 ||
-          (stage === 1 && !useSelectionSample) ||
-          (stage === 2 && hasStreak))
+        (stage === 1 || stage === 4 || (stage === 2 && hasStreak))
       ) {
         const response = await fetch(url, {
           // Load the current SVG after a deploy even if the browser cached an older preview.
@@ -108,12 +118,11 @@ export function SvgInline(props: SvgInlineProps): JSX.Element | null {
           redirect: "error",
           credentials: "omit",
         });
-        if (!response.ok && onStatusChange) {
+        if (!response.ok && (onStatusChange || sourceNotice)) {
           await response.body?.cancel();
           if (isCurrent) {
             setSvg(null);
-            setLoaded(true);
-            onStatusChange(response.status < 500 ? "unavailable" : "error");
+            reportStatus(response.status < 500 ? "unavailable" : "error");
           }
           return;
         }
@@ -150,14 +159,12 @@ export function SvgInline(props: SvgInlineProps): JSX.Element | null {
         return;
       }
       setSvg(body);
-      setLoaded(true);
-      onStatusChange?.("ready");
+      reportStatus("ready");
     };
     void loadSvg().catch((error: unknown) => {
       if (isCurrent) {
         setSvg(null);
-        setLoaded(true);
-        onStatusChange?.("error");
+        reportStatus("error");
       }
       if (!PERSONAL_MODE) {
         console.error(error);
@@ -167,10 +174,10 @@ export function SvgInline(props: SvgInlineProps): JSX.Element | null {
     return () => {
       isCurrent = false;
     };
-  }, [userToken, isAuthenticated, url, stage, onStatusChange]);
+  }, [userToken, isAuthenticated, url, stage, onStatusChange, sourceNotice]);
 
   useEffect(() => {
-    if (loaded && svg && containerRef.current) {
+    if (status === "ready" && svg && containerRef.current) {
       // Attach shadow root if not already present
       let shadow = containerRef.current.shadowRoot;
       if (!shadow) {
@@ -188,9 +195,9 @@ export function SvgInline(props: SvgInlineProps): JSX.Element | null {
       }
       shadow.appendChild(wrapper);
     }
-  }, [loaded, svg]);
+  }, [status, svg]);
 
-  if (forceLoading || !loaded) {
+  if (forceLoading || status === "loading") {
     if (compact) {
       return (
         <div
@@ -209,7 +216,13 @@ export function SvgInline(props: SvgInlineProps): JSX.Element | null {
   }
 
   if (svg === null) {
-    return onStatusChange ? null : <p>Card preview unavailable.</p>;
+    return onStatusChange ? null : (
+      <p role="status">
+        {status === "unavailable" && sourceNotice
+          ? sourceNotice
+          : "Card preview unavailable."}
+      </p>
+    );
   }
 
   // Render a container div for the shadow DOM

@@ -10,7 +10,6 @@ import project from "../project.json" with { type: "json" };
 import { earliestContributionYear } from "./contributions.js";
 import { isGistId } from "./github.js";
 import { RequestError } from "./http.js";
-import { isWakaTimeUsername } from "./wakatime.js";
 
 const statNames = [
   "stars",
@@ -151,7 +150,6 @@ const languageRules = {
 const wakatimeRules = {
   ...commonRules,
   demo: booleanOption,
-  username: (value: string) => (isWakaTimeUsername(value) ? value : invalid()),
   hide: listOption,
   hide_title: booleanOption,
   hide_progress: booleanOption,
@@ -251,7 +249,7 @@ export function parseOptions(
     seen.add(key);
 
     if (
-      (key === "username" && route !== "wakatime" && value === username) ||
+      (key === "username" && value === username) ||
       (key === "client" && value === "wizard")
     ) {
       continue;
@@ -282,7 +280,7 @@ export function parseOptions(
     if (route === "gist" && options["id"] !== undefined) {
       throw new RequestError(400, "Choose an example or a Gist ID.");
     }
-    if (route === "wakatime" && options["username"] !== undefined) {
+    if (route === "wakatime" && seen.has("username")) {
       throw new RequestError(400, "Choose an example or a WakaTime username.");
     }
   }

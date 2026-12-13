@@ -4,7 +4,7 @@ Kartu GitHub publik untuk akun `tetewheroez`. Fork ini memakai renderer SVG, tem
 
 ## Pakai di GitHub README
 
-Di wizard, pilih **Combined GitHub Cards** untuk satu SVG dengan Stats beserta rank, Top Languages di sampingnya, dan Streak di baris bawah. **GitHub Extra Pin** menampilkan repo `stats-display`. **GitHub Gist Pin** dan **WakaTime Card** bisa memakai data contoh atau sumber publik yang dipilih di **Modify Parameters**. Setelah memilih tema, gunakan **Copy Markdown**. [Buka wizard stats-display](https://stats-display.teosofihidayahagung.workers.dev/frontend/)
+Di wizard, pilih **Combined GitHub Cards** untuk satu SVG dengan Stats beserta rank, Top Languages di sampingnya, dan Streak di baris bawah. **GitHub Extra Pin** menampilkan repo `stats-display`. **GitHub Gist Pin** dan **WakaTime Card** memakai sumber publik akun proyek, dengan **Example data** sebagai pilihan di **Modify Parameters**. Setelah memilih tema, gunakan **Copy Markdown**. [Buka wizard stats-display](https://stats-display.teosofihidayahagung.workers.dev/frontend/)
 
 ```md
 ![GitHub stats, languages, and streak](https://stats-display.teosofihidayahagung.workers.dev/api/combined?theme=tokyonight)

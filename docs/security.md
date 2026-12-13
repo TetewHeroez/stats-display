@@ -4,7 +4,7 @@ Kartu GitHub memakai satu akun yang cocok dengan konfigurasi, `tetewheroez`. Val
 
 Stats, Top Languages, dan Repo Card mengambil data dari `api.github.com` dengan path yang ditetapkan Worker. Streak membaca fragmen kalender profil GitHub tanpa login melalui host `github.com`. Worker menghitung total dan panjang streak dari angka publik sebelum merender SVG. Redirect upstream dan galat GitHub menghasilkan pesan generik. SVG memakai opsi warna dan tema yang divalidasi, CSP, dan `nosniff`.
 
-GitHub Gist Pin memeriksa visibilitas dan kepemilikan Gist pada akun proyek. WakaTime menerima username yang tervalidasi dan membaca statistik bahasa yang dipublikasikan dari `wakatime.com` tanpa kredensial. Cache WakaTime memakai username profil sebagai bagian dari kuncinya. Kartu contoh dirender dari data bawaan Worker.
+GitHub Gist Pin memeriksa visibilitas dan kepemilikan Gist pada akun proyek. WakaTime membaca statistik bahasa publik untuk satu profil proyek tanpa kredensial. Worker mengambil profil dari konfigurasi proyek atau variabel `WAKATIME_USERNAME`, memvalidasi parameter `username` terhadap sumber tersebut, dan menyertakan profil dalam kunci cache. Kartu contoh dirender dari data bawaan Worker.
 
 Combined memanggil tiga kartu melalui loopback Worker. Streak juga memakai binding internal untuk membaca satu tahun kalender per invokasi, dengan maksimal empat tahun diproses paralel. Hitungan harian berpindah lewat binding tersebut selama render dan cache hanya menyimpan SVG hasil akhir. CSP Combined mengizinkan gambar `data:` untuk memuat hasil render kartu dalam SVG tunggal. Sumber gambar ditetapkan oleh kode Worker.
 

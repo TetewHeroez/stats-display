@@ -82,18 +82,22 @@ export function SelectCardStage({
       {
         title: "GitHub Gist Pin",
         description: PERSONAL_MODE
-          ? "Sample preview of a public GitHub Gist"
+          ? `Public Gists from ${PERSONAL_USERNAME}`
           : "pin gists in your GitHub profile using a GitHub profile readme",
-        demoCard: cardUrl(CardType.GIST).gistId(DEMO_GIST),
+        demoCard: PERSONAL_MODE
+          ? cardUrl(CardType.GIST)
+          : cardUrl(CardType.GIST).gistId(DEMO_GIST),
         cardType: CardType.GIST,
       },
       {
         title: "WakaTime Card",
         description: PERSONAL_MODE
-          ? "Sample preview of WakaTime coding activity"
+          ? "Public coding activity from the project WakaTime profile"
           : "your coding activity from WakaTime",
-        demoCard: cardUrl(CardType.WAKATIME)
-          .username(DEMO_WAKATIME_USER)
+        demoCard: (PERSONAL_MODE
+          ? cardUrl(CardType.WAKATIME)
+          : cardUrl(CardType.WAKATIME).username(DEMO_WAKATIME_USER)
+        )
           .langsCount(6)
           .cardWidth(450),
         cardType: CardType.WAKATIME,

@@ -28,9 +28,9 @@ curl -fsS 'http://localhost:8787/api/pin?repo=stats-display' -o /tmp/stats-displ
 
 GitHub Gist Pin memakai Gist publik dari akun GitHub proyek. Pilih **Public GitHub Gist** di wizard dan masukkan ID atau URL Gist. ID kosong mengambil Gist pertama dalam daftar publik.
 
-Untuk WakaTime, pilih **Public WakaTime profile** di wizard dan masukkan username atau URL profil publik. Aktifkan visibilitas aktivitas coding dan statistik bahasa pada profil WakaTime. URL kartu menerima `username`. Variabel Worker `WAKATIME_USERNAME` bersifat opsional dan dipakai ketika URL tidak memiliki `username`. [WakaTime Stats API](https://wakatime.com/developers#stats)
+WakaTime memakai profil publik `tetewheroez`. Jika username WakaTime milik proyek berbeda, tetapkan `WAKATIME_USERNAME` sebagai variabel Worker. Aktifkan visibilitas aktivitas coding dan statistik bahasa pada profil tersebut. Wizard dan URL kartu memakai profil yang sama. [WakaTime Stats API](https://wakatime.com/developers#stats)
 
-Gunakan **Example data** untuk membuat kartu contoh yang bisa dilihat, disalin, dan diunduh tanpa profil publik. URL yang disalin menyertakan `demo=true`.
+Wizard membuka kedua kartu dengan sumber data proyek. Gunakan **Example data** untuk membuat kartu contoh yang bisa dilihat, disalin, dan diunduh tanpa profil publik. URL contoh menyertakan `demo=true`.
 
 ## Pengujian Workers Free
 

@@ -177,8 +177,12 @@ async function publicSvg(
     throw new RequestError(503, "This card is temporarily unavailable.");
   }
 
-  const wakatimeUsername = env.WAKATIME_USERNAME?.trim();
-  const card = parseOptions(route, url.searchParams, username);
+  const wakatimeUsername = env.WAKATIME_USERNAME?.trim() || username;
+  const card = parseOptions(
+    route,
+    url.searchParams,
+    route === "wakatime" ? wakatimeUsername : username,
+  );
   const token = env.GITHUB_PUBLIC_READ_TOKEN?.trim();
   const github = {
     username,
@@ -204,10 +208,7 @@ async function publicSvg(
     key.searchParams.set(name, JSON.stringify(value));
   }
   if (card.route === "wakatime" && !card.options.demo) {
-    const profile = card.options.username ?? wakatimeUsername;
-    if (profile) {
-      key.searchParams.set("username", JSON.stringify(profile));
-    }
+    key.searchParams.set("username", JSON.stringify(wakatimeUsername));
   }
   key.searchParams.sort();
   const cacheRequest = new Request(key);
@@ -264,10 +265,10 @@ async function publicSvg(
       break;
     }
     case "wakatime": {
-      const { demo, username: requestedUsername, ...style } = card.options;
+      const { demo, ...style } = card.options;
       const stats = demo
         ? wakatimeExample()
-        : await publicWakaTimeStats(requestedUsername ?? wakatimeUsername);
+        : await publicWakaTimeStats(wakatimeUsername);
       const exampleTitle = style.custom_title
         ? `Example · ${style.custom_title}`
         : "WakaTime Stats (example)";
