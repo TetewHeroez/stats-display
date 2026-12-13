@@ -1,6 +1,6 @@
 import { encodeHTML } from "../common/html.js";
 
-const PANEL_WIDTH = 340;
+const PANEL_WIDTH = 446;
 const GAP = 8;
 const SVG_FRAME =
   /^\s*<svg\s+width="(\d+(?:\.\d+)?)"\s+height="(\d+(?:\.\d+)?)"\s+viewBox="0 0 [^"]+"/;
@@ -10,7 +10,6 @@ export const combinedCardDefaults = {
     show_icons: true,
     include_all_commits: true,
     card_width: PANEL_WIDTH,
-    hide_rank: true,
   },
   languages: {
     layout: "compact",

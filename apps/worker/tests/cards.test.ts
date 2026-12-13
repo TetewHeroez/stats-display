@@ -55,6 +55,13 @@ function search(total: number) {
   return Response.json({ total_count: total, incomplete_results: false });
 }
 
+function combinedStats(svg: string) {
+  const [, encoded = ""] =
+    svg.match(/data-card="stats"[^>]*href="data:image\/svg\+xml,([^"]+)"/) ??
+    [];
+  return decodeURIComponent(encoded);
+}
+
 function calendar(year: string, omitDate?: string) {
   const days = new Map([
     ["2024-02-28", 1],
@@ -526,21 +533,22 @@ describe("personal public Worker cards", () => {
       ),
     ];
     expect(children.map((child) => child.slice(1, 6))).toEqual([
-      ["stats", "0", "0", "340", "195"],
-      ["languages", "348", "0", "340", "195"],
+      ["stats", "0", "0", "446", "195"],
+      ["languages", "454", "0", "446", "195"],
     ]);
     const svgs = children.map(([, , , , , , data]) =>
       decodeURIComponent(data ?? ""),
     );
     expect(svgs[0]).toContain("TetewHeroez");
-    expect(svgs[0]).not.toContain('data-testid="rank-circle"');
+    expect(svgs[0]).toContain('data-testid="rank-circle"');
+    expect(svgs[0]).toContain('data-testid="level-rank-icon"');
     expect(svgs[1]).toContain("Most Used Languages");
-    expect(svgs[1]).toContain('viewBox="0 0 340 195"');
+    expect(svgs[1]).toContain('viewBox="0 0 446 195"');
     expect(body).toMatch(
-      /<svg data-card="streak" x="0" y="203"\s+width="688"\s+height="195"/,
+      /<svg data-card="streak" x="0" y="203"\s+width="900"\s+height="195"/,
     );
     expect(body).toContain('data-testid="total-contributions">1<');
-    expect(body).toContain('transform="translate(344,0)"');
+    expect(body).toContain('transform="translate(450,0)"');
     expect(body).toContain('mask="url(#streak-flame-cutout)"');
     expect(body).toContain("@keyframes draw-streak-ring");
     expect(body).toContain("prefers-reduced-motion: no-preference");
@@ -548,6 +556,32 @@ describe("personal public Worker cards", () => {
     expect([body, ...svgs].join("")).not.toContain(
       "PRIVATE_REPOSITORY_FIXTURE",
     );
+  });
+
+  it.each([
+    ["rank_icon=percentile", 'data-testid="percentile-rank-value"'],
+    ["rank_icon=github", 'data-testid="github-rank-icon"'],
+    ["hide_rank=true", undefined],
+  ])("passes the %s rank option to Combined Stats", async (query, marker) => {
+    const response = await request(`/api/combined?${query}`);
+    expect(response.status).toBe(200);
+    const stats = combinedStats(await response.text());
+    expect(stats).toContain('data-testid="commits"');
+    if (marker) {
+      expect(stats).toContain(marker);
+    } else {
+      expect(stats).not.toContain('data-testid="rank-circle"');
+    }
+  });
+
+  it("does not cache Combined when its Stats rank is unavailable", async () => {
+    followers = undefined;
+    const response = await request("/api/combined");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const stats = combinedStats(await response.text());
+    expect(stats).toContain('data-testid="commits"');
+    expect(stats).not.toContain('data-testid="rank-circle"');
   });
 
   it.each(["/api/streak", "/api/combined"])(

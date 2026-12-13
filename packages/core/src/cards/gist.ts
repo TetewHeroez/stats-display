@@ -33,6 +33,11 @@ interface GistCardOptions extends CommonCardOptions {
   disable_animations: boolean;
 }
 
+export type GistCardData = Omit<GistData, "starsCount" | "forksCount"> & {
+  starsCount: number | null;
+  forksCount: number | null;
+};
+
 /**
  * Render gist card.
  *
@@ -41,7 +46,7 @@ interface GistCardOptions extends CommonCardOptions {
  * @returns Gist card.
  */
 const renderGistCard = (
-  gistData: GistData,
+  gistData: GistCardData,
   options: CardOptions<GistCardOptions> = {},
 ): string => {
   const { name, nameWithOwner, description, language, starsCount, forksCount } =
@@ -107,8 +112,8 @@ const renderGistCard = (
   const height =
     (descriptionLines > 1 ? 120 : 110) + descriptionLines * lineHeight;
 
-  const totalStars = kFormatter(starsCount);
-  const totalForks = kFormatter(forksCount);
+  const totalStars = starsCount === null ? "N/A" : kFormatter(starsCount);
+  const totalForks = forksCount === null ? "N/A" : kFormatter(forksCount);
   const svgStars = iconWithLabel(
     icons.star,
     totalStars,
@@ -142,7 +147,7 @@ const renderGistCard = (
   const card = new Card({
     defaultTitle:
       header.length > HEADER_MAX_LENGTH
-        ? `${header.slice(0, HEADER_MAX_LENGTH)}...`
+        ? `${header.slice(0, HEADER_MAX_LENGTH).toWellFormed()}...`
         : header,
     titlePrefixIcon: icons.gist,
     width: CARD_DEFAULT_WIDTH,

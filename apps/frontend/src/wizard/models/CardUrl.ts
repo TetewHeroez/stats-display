@@ -217,6 +217,18 @@ class ContributionCardUrl extends CardUrlBase<ContributionCardUrl> {
       ? this.with("langs_count", value)
       : this;
   }
+
+  rankIcon(value: string) {
+    return this.type === CardType.COMBINED
+      ? this.with("rank_icon", value)
+      : this;
+  }
+
+  hideRank() {
+    return this.type === CardType.COMBINED
+      ? this.with("hide_rank", true)
+      : this;
+  }
 }
 
 class GistCardUrl extends CardUrlBase<GistCardUrl> {

@@ -66,6 +66,10 @@ export function useCardDescriptor({
   return useMemo<CardDescriptor>(() => {
     const pinRepo = repo.includes("/") ? repo : `${userId}/${repo}`;
     const statsCardLink = themeBuilder.toApiUrl(HOST, CARD_PROTOCOL);
+    const gistId = gist.trim().toLowerCase();
+    const publicGistLink = /^[a-f0-9]{1,32}$/.test(gistId)
+      ? `https://gist.github.com/${userId}/${gistId}`
+      : statsCardLink;
 
     const descriptors: Record<CardType, CardDescriptor> = {
       [CardType.STATS]: {
@@ -92,14 +96,18 @@ export function useCardDescriptor({
       },
       [CardType.GIST]: {
         guestHint: `Gist ID "${DEMO_GIST}"`,
-        link: gistUrl,
+        link: PERSONAL_MODE ? publicGistLink : gistUrl,
+        alt: "GitHub Gist Pin",
       },
       [CardType.WAKATIME]: {
         guestHint: `WakaTime username "${DEMO_WAKATIME_USER}"`,
-        link: `https://wakatime.com/@${wakatimeUser}`,
+        link: PERSONAL_MODE
+          ? statsCardLink
+          : `https://wakatime.com/@${wakatimeUser}`,
+        alt: "WakaTime Stats",
       },
     };
 
     return descriptors[selectedCard];
-  }, [selectedCard, themeBuilder, repo, userId, gistUrl, wakatimeUser]);
+  }, [selectedCard, themeBuilder, repo, userId, gist, gistUrl, wakatimeUser]);
 }

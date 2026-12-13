@@ -4,7 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX, Ref, RefCallback } from "react";
 
 import { setShouldMock } from "../../../axios-override.js";
-import { DEMO_REPO, DEMO_USER } from "../../../constants.js";
+import {
+  DEMO_GIST,
+  DEMO_REPO,
+  DEMO_USER,
+  DEMO_WAKATIME_USER,
+} from "../../../constants.js";
 import { PERSONAL_MODE } from "../../../personal.js";
 import {
   useIsAuthenticated,
@@ -83,9 +88,14 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
       const hasStreak =
         preview.pathname === "/api/streak" ||
         preview.pathname === "/api/combined";
+      const useSelectionSample =
+        preview.pathname === "/api/gist" ||
+        preview.pathname === "/api/wakatime";
       if (
         PERSONAL_MODE &&
-        (stage === 1 || stage === 4 || (stage === 2 && hasStreak))
+        (stage === 4 ||
+          (stage === 1 && !useSelectionSample) ||
+          (stage === 2 && hasStreak))
       ) {
         const response = await fetch(url, {
           // Load the current SVG after a deploy even if the browser cached an older preview.
@@ -100,9 +110,15 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
         }
         body = await response.text();
       } else if (PERSONAL_MODE) {
-        preview.searchParams.set("username", DEMO_USER);
+        preview.searchParams.set(
+          "username",
+          preview.pathname === "/api/wakatime" ? DEMO_WAKATIME_USER : DEMO_USER,
+        );
         if (preview.pathname === "/api/pin") {
           preview.searchParams.set("repo", DEMO_REPO);
+        }
+        if (preview.pathname === "/api/gist") {
+          preview.searchParams.set("id", DEMO_GIST);
         }
         body = (await renderCard(preview.href)).content;
       } else if (stage === 4 && !isAuthenticated) {

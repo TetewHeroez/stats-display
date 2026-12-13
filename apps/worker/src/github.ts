@@ -3,6 +3,7 @@ import {
   getLanguageColor,
 } from "@stats-organization/github-readme-stats-core/renderers";
 import type {
+  GistCardData,
   RepositoryData,
   StatsData,
   TopLangData,
@@ -11,6 +12,7 @@ import type {
 import { RequestError } from "./http.js";
 
 const API_URL = "https://api.github.com";
+const MAX_GIST_PAGES = 5;
 const REPO_PAGE_SIZE = 30;
 const LANGUAGE_BATCH_SIZE = 4;
 const REPO_NAME = /^(?!\.{1,2}$)[\w.-]{1,100}$/;
@@ -46,6 +48,19 @@ const PUBLIC_LANGUAGES = `
             edges { size node { name } }
           }
         }
+      }
+    }
+  }
+`;
+const PUBLIC_GIST_COUNTS = `
+  query PublicGistCounts($login: String!, $id: String!) {
+    user(login: $login) {
+      gist(name: $id) {
+        name
+        isPublic
+        owner { login }
+        stargazerCount
+        forks(first: 1) { totalCount }
       }
     }
   }
@@ -216,6 +231,7 @@ async function searchCount(
 async function githubGraphqlUser(
   source: PublicGitHubSource,
   query: string,
+  variables: Record<string, string> = {},
 ): Promise<Record<string, unknown> | undefined> {
   if (!source.token) {
     return undefined;
@@ -230,7 +246,7 @@ async function githubGraphqlUser(
       },
       body: JSON.stringify({
         query,
-        variables: { login: source.username },
+        variables: { ...variables, login: source.username },
       }),
       redirect: "manual",
       signal: AbortSignal.timeout(5000),
@@ -518,5 +534,120 @@ export async function publicRepo(
       : null,
     stargazerCount: count(repo["stargazers_count"]),
     forkCount: count(repo["forks_count"]),
+  };
+}
+
+export function isGistId(value: string): boolean {
+  return /^[0-9a-f]{1,32}$/i.test(value);
+}
+
+function hasGistOwner(
+  owner: unknown,
+  username: string,
+): owner is { login: string } {
+  return (
+    typeof owner === "object" &&
+    owner !== null &&
+    "login" in owner &&
+    typeof owner.login === "string" &&
+    owner.login.toLowerCase() === username
+  );
+}
+
+async function findPublicGist(source: PublicGitHubSource, id?: string) {
+  const { username } = source;
+  for (let page = 1; page <= MAX_GIST_PAGES; page++) {
+    const response = await githubRead(source, `/users/${username}/gists`, {
+      per_page: id === undefined ? "1" : "100",
+      page: String(page),
+    });
+    const items = await readJson(response);
+    if (!Array.isArray(items)) {
+      throw githubUnavailable();
+    }
+    for (const item of items) {
+      const gist = record(item);
+      if (
+        gist["public"] === true &&
+        hasGistOwner(gist["owner"], username) &&
+        typeof gist["id"] === "string" &&
+        isGistId(gist["id"]) &&
+        (id === undefined || gist["id"].toLowerCase() === id)
+      ) {
+        return {
+          id: gist["id"].toLowerCase(),
+          owner: gist["owner"].login,
+          gist,
+        };
+      }
+    }
+
+    if (
+      id === undefined ||
+      !/;\s*rel="next"/i.test(response.headers.get("Link") ?? "")
+    ) {
+      throw new RequestError(
+        404,
+        id === undefined
+          ? "No public GitHub gists are available."
+          : "Gist unavailable.",
+      );
+    }
+  }
+  throw githubUnavailable();
+}
+
+async function publicGistCounts(source: PublicGitHubSource, id: string) {
+  const unavailable = { starsCount: null, forksCount: null };
+  const user = await githubGraphqlUser(source, PUBLIC_GIST_COUNTS, { id });
+  if (user === undefined) {
+    return unavailable;
+  }
+  if (user["gist"] === null) {
+    throw new RequestError(404, "Gist unavailable.");
+  }
+  const gist = record(user["gist"]);
+  if (
+    gist["isPublic"] !== true ||
+    !hasGistOwner(gist["owner"], source.username) ||
+    gist["name"] !== id
+  ) {
+    throw new RequestError(404, "Gist unavailable.");
+  }
+  try {
+    return {
+      starsCount: count(gist["stargazerCount"]),
+      forksCount: count(record(gist["forks"])["totalCount"]),
+    };
+  } catch {
+    return unavailable;
+  }
+}
+
+export async function publicGist(
+  source: PublicGitHubSource,
+  id?: string,
+): Promise<GistCardData> {
+  // The user's gist listing provides metadata without any file contents.
+  const result = await findPublicGist(source, id);
+  const files = Object.values(record(result.gist["files"])).map(record);
+  const name = publicText(files[0]?.["filename"], 100);
+  if (!name) {
+    throw githubUnavailable();
+  }
+  const sizes = new Map<string, number>();
+  for (const file of files) {
+    const language = publicText(file["language"], 64);
+    if (language) {
+      sizes.set(language, (sizes.get(language) ?? 0) + count(file["size"]));
+    }
+  }
+  const language = [...sizes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return {
+    name,
+    nameWithOwner: `${result.owner}/${name}`,
+    description: publicText(result.gist["description"], 350),
+    language: language ?? null,
+    ...(await publicGistCounts(source, result.id)),
   };
 }

@@ -21,6 +21,14 @@ const TOTAL_TEXT_WIDTH = 275;
 
 type WakaTimeLayout = "compact" | "normal";
 type DisplayFormat = "time" | "percent";
+type CardLanguage = Pick<
+  WakaTimeLang,
+  "name" | "text" | "hours" | "minutes" | "percent"
+>;
+export type WakaTimeCardData = Pick<
+  WakaTimeData,
+  "range" | "is_coding_activity_visible" | "is_other_usage_visible"
+> & { languages: Array<CardLanguage> };
 
 interface WakaTimeOptions extends CommonCardOptions {
   locale: string;
@@ -62,7 +70,7 @@ const formatLanguageValue = ({
   lang,
 }: {
   display_format: DisplayFormat;
-  lang: WakaTimeLang;
+  lang: CardLanguage;
 }): string => {
   return display_format === "percent"
     ? `${lang.percent.toFixed(2)} %`
@@ -85,7 +93,7 @@ const createCompactLangNode = ({
   y,
   display_format,
 }: {
-  lang: WakaTimeLang;
+  lang: CardLanguage;
   x: number;
   y: number;
   display_format: DisplayFormat;
@@ -126,7 +134,7 @@ const createLanguageTextNode = ({
   display_format,
   card_width,
 }: {
-  langs: Array<WakaTimeLang>;
+  langs: Array<CardLanguage>;
   y: number;
   display_format: DisplayFormat;
   card_width: number;
@@ -214,11 +222,14 @@ const createTextNode = ({
  *
  * @param languages The languages array.
  */
-const recalculatePercentages = (languages: Array<WakaTimeLang>): void => {
+const recalculatePercentages = (languages: Array<CardLanguage>): void => {
   const totalSum = languages.reduce(
     (totalSum, language) => totalSum + language.percent,
     0,
   );
+  if (totalSum === 0) {
+    return;
+  }
   const weight = +(100 / totalSum).toFixed(2);
   languages.forEach((language) => {
     language.percent = +(language.percent * weight).toFixed(2);
@@ -286,7 +297,7 @@ const normalizeCardWidth = ({
  * @returns WakaTime card SVG.
  */
 const renderWakatimeCard = (
-  stats: Partial<WakaTimeData> = {},
+  stats: Partial<WakaTimeCardData> = {},
   options: Partial<WakaTimeOptions> = { hide: [] },
 ): string => {
   let { languages = [] } = stats;

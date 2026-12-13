@@ -243,10 +243,16 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
               )}
               {PERSONAL_MODE && stage !== 4 && (
                 <p className="mt-2">
-                  {stage === 1 || (stage === 2 && hasStreak)
-                    ? "Public GitHub data for "
-                    : "This preview uses sample data. Finished cards use public GitHub data for "}
-                  <strong>{PERSONAL_DISPLAY_NAME}</strong>.
+                  {stage !== 1 && selectedCard === CardType.WAKATIME ? (
+                    "This preview uses sample data."
+                  ) : (
+                    <>
+                      {stage === 1 || (stage === 2 && hasStreak)
+                        ? "Public GitHub data for "
+                        : "This preview uses sample data. Finished cards use public GitHub data for "}
+                      <strong>{PERSONAL_DISPLAY_NAME}</strong>.
+                    </>
+                  )}
                 </p>
               )}
             </div>

@@ -8,6 +8,7 @@ import {
 import project from "../project.json" with { type: "json" };
 
 import { earliestContributionYear } from "./contributions.js";
+import { isGistId } from "./github.js";
 import { RequestError } from "./http.js";
 
 const statNames = [
@@ -146,6 +147,20 @@ const languageRules = {
   stats_format: oneOf("percentages", "bytes"),
 };
 
+const wakatimeRules = {
+  ...commonRules,
+  hide: listOption,
+  hide_title: booleanOption,
+  hide_progress: booleanOption,
+  custom_title: titleOption,
+  card_width: numberOption(315, 900),
+  line_height: numberOption(15, 50),
+  layout: (value: string) =>
+    value === "default" ? "normal" : oneOf("normal", "compact")(value),
+  langs_count: numberOption(1, 20),
+  display_format: oneOf("time", "percent"),
+};
+
 const pinRules = {
   ...commonRules,
   repo: repoOption,
@@ -156,6 +171,13 @@ const pinRules = {
   number_format: oneOf("short", "long"),
   text_bold: booleanOption,
   line_height: numberOption(15, 50),
+};
+
+const gistRules = {
+  ...styleRules,
+  id: (value: string) => (isGistId(value) ? value.toLowerCase() : invalid()),
+  show_owner: booleanOption,
+  browser_rendering: booleanOption,
 };
 
 const contributionRules = {
@@ -172,9 +194,16 @@ const contributionRules = {
 const rules = {
   stats: statsRules,
   "top-langs": languageRules,
+  wakatime: wakatimeRules,
   pin: pinRules,
+  gist: gistRules,
   streak: { ...contributionRules, card_width: numberOption(495, 900) },
-  combined: { ...contributionRules, langs_count: languageRules.langs_count },
+  combined: {
+    ...contributionRules,
+    langs_count: languageRules.langs_count,
+    rank_icon: statsRules.rank_icon,
+    hide_rank: statsRules.hide_rank,
+  },
 };
 export type CardRoute = keyof typeof rules;
 type Rule = (value: string) => string | number | boolean | Array<string>;
@@ -188,14 +217,16 @@ type Options<R extends CardRoute> = Partial<{
 type ParsedCard =
   | { route: "stats"; options: Options<"stats"> }
   | { route: "top-langs"; options: Options<"top-langs"> }
+  | { route: "wakatime"; options: Options<"wakatime"> }
   | { route: "pin"; options: Options<"pin"> & { repo: string } }
+  | { route: "gist"; options: Options<"gist"> }
   | { route: "streak"; options: Options<"streak"> }
   | { route: "combined"; options: Options<"combined"> };
 
 export function parseOptions(
   route: CardRoute,
   params: URLSearchParams,
-  username: string,
+  username: string | undefined,
 ): ParsedCard {
   const seen = new Set<string>();
   if (params.size > 32) {

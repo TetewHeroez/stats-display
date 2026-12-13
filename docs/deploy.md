@@ -24,6 +24,12 @@ curl -fsS 'http://localhost:8787/api/pin?repo=stats-display' -o /tmp/stats-displ
 
 `apps/worker/project.json` menentukan repo publik yang muncul di wizard dan diterima Repo Card. `GITHUB_USERNAME` di `apps/worker/wrangler.jsonc` harus cocok dengan akun proyek. `STATS_CACHE_SECONDS` mengatur umur cache SVG sukses. Nilai awalnya satu jam. REST GitHub membatasi permintaan tanpa token berdasarkan IP. Saat kuota IP Cloudflare habis, konfigurasi token publik di bawah memakai kuota autentikasi GitHub. [Batas GitHub REST](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 
+## Gist publik dan WakaTime
+
+GitHub Gist Pin memakai Gist publik dari akun GitHub proyek. Gunakan `/api/gist` untuk mengambil Gist pertama dalam daftar publik, atau tambahkan `id` untuk memilih Gist tertentu.
+
+Untuk data WakaTime, atur `WAKATIME_USERNAME` sebagai variabel teks Worker dengan username profil publik. Aktifkan visibilitas aktivitas coding dan statistik bahasa pada profil WakaTime, lalu uji `/api/wakatime`. Jika variabel ditambahkan lewat dashboard, gunakan `wrangler deploy --keep-vars` pada deployment berikutnya. [WakaTime Stats API](https://wakatime.com/developers#stats) · [Variabel Wrangler](https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables)
+
 ## Pengujian Workers Free
 
 Periksa bundle dan direktori aset tanpa upload.

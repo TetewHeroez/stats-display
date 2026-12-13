@@ -81,14 +81,17 @@ export function SelectCardStage({
       },
       {
         title: "GitHub Gist Pin",
-        description:
-          "pin gists in your GitHub profile using a GitHub profile readme",
+        description: PERSONAL_MODE
+          ? "Sample preview of a public GitHub Gist"
+          : "pin gists in your GitHub profile using a GitHub profile readme",
         demoCard: cardUrl(CardType.GIST).gistId(DEMO_GIST),
         cardType: CardType.GIST,
       },
       {
         title: "WakaTime Card",
-        description: "your coding activity from WakaTime",
+        description: PERSONAL_MODE
+          ? "Sample preview of WakaTime coding activity"
+          : "your coding activity from WakaTime",
         demoCard: cardUrl(CardType.WAKATIME)
           .username(DEMO_WAKATIME_USER)
           .langsCount(6)
@@ -101,44 +104,36 @@ export function SelectCardStage({
 
   return (
     <div className="w-full flex flex-wrap">
-      {options
-        .filter(
-          ({ cardType }) =>
-            !PERSONAL_MODE ||
-            (cardType !== CardType.GIST && cardType !== CardType.WAKATIME),
-        )
-        .map((card) => {
-          // Show dark-themed demo cards in dark mode so they fit the surroundings.
-          const hasStreak =
-            card.cardType === CardType.STREAK ||
-            card.cardType === CardType.COMBINED;
-          const demoCard = hasStreak
-            ? card.demoCard.theme(
-                getCardThemeDefault(isDark, CardCategory.USER),
-              )
-            : isDark
-              ? card.demoCard.theme("github_dark")
-              : card.demoCard;
-          return (
-            <button
-              className="max-w-full p-2 lg:p-4"
-              key={card.cardType}
-              type="button"
-              onClick={() => {
-                onCardTypeChange(card.cardType);
-              }}
-            >
-              <Card
-                title={card.title}
-                description={card.description}
-                card={demoCard}
-                selected={selectedCardType === card.cardType}
-                fixedSize
-                stage={1}
-              />
-            </button>
-          );
-        })}
+      {options.map((card) => {
+        // Show dark-themed demo cards in dark mode so they fit the surroundings.
+        const hasStreak =
+          card.cardType === CardType.STREAK ||
+          card.cardType === CardType.COMBINED;
+        const demoCard = hasStreak
+          ? card.demoCard.theme(getCardThemeDefault(isDark, CardCategory.USER))
+          : isDark
+            ? card.demoCard.theme("github_dark")
+            : card.demoCard;
+        return (
+          <button
+            className="max-w-full p-2 lg:p-4"
+            key={card.cardType}
+            type="button"
+            onClick={() => {
+              onCardTypeChange(card.cardType);
+            }}
+          >
+            <Card
+              title={card.title}
+              description={card.description}
+              card={demoCard}
+              selected={selectedCardType === card.cardType}
+              fixedSize
+              stage={1}
+            />
+          </button>
+        );
+      })}
     </div>
   );
 }

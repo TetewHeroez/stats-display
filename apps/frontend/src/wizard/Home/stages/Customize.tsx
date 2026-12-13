@@ -237,7 +237,27 @@ export function CustomizeStage({
             disabled={!isAuthenticated}
           />
         )}
-        {cardType === CardType.GIST && (
+        {PERSONAL_MODE && cardType === CardType.GIST && (
+          <TextSection
+            title="Gist ID"
+            description="Enter the ID of a public Gist owned by this GitHub account or paste its Gist URL. Leave blank to use the first public Gist."
+            placeholder="Use first public Gist"
+            value={gist}
+            onValueChange={(value) => {
+              onOptionChange("gist", value);
+            }}
+            onPaste={(event) => {
+              event.preventDefault();
+              const pasted = event.clipboardData.getData("text").trim();
+              const gistUrl =
+                /^https:\/\/gist\.github\.com\/([^/?#]+)(?:\/([^/?#]+))?/i.exec(
+                  pasted,
+                );
+              onOptionChange("gist", gistUrl?.[2] ?? gistUrl?.[1] ?? pasted);
+            }}
+          />
+        )}
+        {!PERSONAL_MODE && cardType === CardType.GIST && (
           <TextSection
             title="Repository"
             description={
@@ -278,7 +298,15 @@ export function CustomizeStage({
             disabled={!isAuthenticated}
           />
         )}
-        {cardType === CardType.WAKATIME && (
+        {PERSONAL_MODE && cardType === CardType.WAKATIME && (
+          <Section title="WakaTime Profile">
+            <p>
+              The finished card shows activity from the public WakaTime profile
+              configured for this project.
+            </p>
+          </Section>
+        )}
+        {!PERSONAL_MODE && cardType === CardType.WAKATIME && (
           <TextSection
             title="WakaTime Username"
             description={
@@ -317,7 +345,7 @@ export function CustomizeStage({
             }}
           />
         )}
-        {cardType === CardType.STATS && (
+        {(cardType === CardType.STATS || cardType === CardType.COMBINED) && (
           <StatsRankSection
             selectedOption={selectedStatsRank}
             onOptionChange={(option) => {
@@ -379,8 +407,10 @@ export function CustomizeStage({
             onValueChange={(value) => {
               onOptionChange(
                 "langsCount",
-                cardType === CardType.COMBINED && value !== undefined
-                  ? Math.max(1, Math.min(value, 20))
+                value !== undefined &&
+                  (cardType === CardType.COMBINED ||
+                    (PERSONAL_MODE && cardType === CardType.WAKATIME))
+                  ? Math.max(1, Math.min(Math.trunc(value), 20))
                   : value,
               );
             }}
@@ -444,7 +474,11 @@ export function CustomizeStage({
         {CATEGORY_BY_CARD_TYPE[cardType] === CardCategory.REPO && (
           <CheckboxSection
             title="Show Owner?"
-            text="Shows the repo owner's name next to the repo name."
+            text={
+              PERSONAL_MODE && cardType === CardType.GIST
+                ? "Shows the owner name next to the Gist filename."
+                : "Shows the repo owner's name next to the repo name."
+            }
             question="Show owner?"
             checked={showOwner}
             onCheckedChange={(checked) => {

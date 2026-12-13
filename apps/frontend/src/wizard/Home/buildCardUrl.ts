@@ -106,8 +106,16 @@ export function buildCardUrl(
       if (contributionYear !== undefined) {
         url = url.year(contributionYear);
       }
-      if (selectedCard === CardType.COMBINED && langsCount) {
-        url = url.langsCount(langsCount);
+      if (selectedCard === CardType.COMBINED) {
+        if (langsCount) {
+          url = url.langsCount(langsCount);
+        }
+        if (selectedStatsRank !== STATS_DEFAULT_RANK) {
+          url =
+            selectedStatsRank.value === "hide_rank"
+              ? url.hideRank()
+              : url.rankIcon(selectedStatsRank.value);
+        }
       }
       return enableAnimations ? url : url.disableAnimations();
     }
@@ -148,8 +156,9 @@ export function buildCardUrl(
 
     case CardType.GIST: {
       let url = cardUrl(CardType.GIST);
-      if (gist) {
-        url = url.gistId(gist);
+      const id = personalMode ? gist.trim().toLowerCase() : gist;
+      if (id) {
+        url = url.gistId(id);
       }
       if (showOwner) {
         url = url.showOwner();
@@ -162,7 +171,7 @@ export function buildCardUrl(
 
     case CardType.WAKATIME: {
       let url = cardUrl(CardType.WAKATIME);
-      if (wakatimeUser) {
+      if (!personalMode && wakatimeUser) {
         url = url.username(wakatimeUser);
       }
       if (selectedWakatimeLayout !== WAKATIME_DEFAULT_LAYOUT) {

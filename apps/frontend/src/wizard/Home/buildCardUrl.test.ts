@@ -77,17 +77,15 @@ describe("buildCardUrl", () => {
     ["GitHub", "github", "rank_icon=github"],
     ["None", "hide_rank", "hide_rank=true"],
   ])("includes the personal %s progress style", (label, value, query) => {
-    const result = buildCardUrl(
-      USER_ID,
-      CardType.STATS,
-      {
-        ...baseOptions,
-        selectedStatsRank: { id: 2, value, label },
-      },
-      true,
-    );
+    const options = {
+      ...baseOptions,
+      selectedStatsRank: { id: 2, value, label },
+    };
+    const stats = buildCardUrl(USER_ID, CardType.STATS, options, true);
+    const combined = buildCardUrl(USER_ID, CardType.COMBINED, options, true);
 
-    expect(result.toString()).toBe(`?username=john&${query}`);
+    expect(stats.toString()).toBe(`?username=john&${query}`);
+    expect(combined.toString()).toBe(`/combined?${query}`);
   });
 
   it("builds top-langs suffix", () => {
@@ -158,6 +156,35 @@ describe("buildCardUrl", () => {
     expect(result.toString()).toBe("/gist?id=gist1&disable_animations=true");
   });
 
+  it("uses the first public Gist by default in personal mode", () => {
+    const result = buildCardUrl(
+      USER_ID,
+      CardType.GIST,
+      { ...baseOptions, gist: "" },
+      true,
+    );
+
+    expect(result.toString()).toBe("/gist");
+  });
+
+  it("includes a selected personal Gist ID and display options", () => {
+    const result = buildCardUrl(
+      USER_ID,
+      CardType.GIST,
+      {
+        ...baseOptions,
+        gist: " ABC123 ",
+        enableAnimations: false,
+        showOwner: true,
+      },
+      true,
+    );
+
+    expect(result.toString()).toBe(
+      "/gist?id=abc123&show_owner=true&disable_animations=true",
+    );
+  });
+
   it("builds wakatime suffix with percent and custom title", () => {
     const result = buildCardUrl(USER_ID, CardType.WAKATIME, {
       ...baseOptions,
@@ -169,6 +196,28 @@ describe("buildCardUrl", () => {
 
     expect(result.toString()).toBe(
       "/wakatime?username=waka&hide_title=true&custom_title=My%20Stats&display_format=percent",
+    );
+  });
+
+  it("lets the personal WakaTime endpoint set the profile", () => {
+    const result = buildCardUrl(
+      USER_ID,
+      CardType.WAKATIME,
+      {
+        ...baseOptions,
+        selectedWakatimeLayout: {
+          id: 3,
+          value: "hide_progress",
+          label: "Text Only",
+        },
+        langsCount: 4,
+        usePercent: true,
+      },
+      true,
+    );
+
+    expect(result.toString()).toBe(
+      "/wakatime?hide_progress=true&card_width=315&langs_count=4&display_format=percent",
     );
   });
 

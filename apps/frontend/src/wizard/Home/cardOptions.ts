@@ -1,4 +1,5 @@
 import { DEMO_GIST, DEMO_REPO, DEMO_WAKATIME_USER } from "../../constants";
+import { PERSONAL_MODE } from "../../personal";
 import type { SelectOption } from "../components/Generic/Select";
 import { DEFAULT_OPTION as LANGUAGES_DEFAULT_LAYOUT } from "../components/Home/LanguagesLayoutSection";
 import { DEFAULT_OPTION as STATS_DEFAULT_RANK } from "../components/Home/StatsRankSection";
@@ -39,8 +40,8 @@ export function getDefaultCardOptions(
   return {
     selectedUserId: userId,
     repo,
-    gist: DEMO_GIST,
-    wakatimeUser: DEMO_WAKATIME_USER,
+    gist: PERSONAL_MODE ? "" : DEMO_GIST,
+    wakatimeUser: PERSONAL_MODE ? "" : DEMO_WAKATIME_USER,
     selectedStatsRank: STATS_DEFAULT_RANK,
     selectedLanguagesLayout: LANGUAGES_DEFAULT_LAYOUT,
     selectedWakatimeLayout: WAKATIME_DEFAULT_LAYOUT,

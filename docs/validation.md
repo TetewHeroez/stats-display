@@ -131,3 +131,9 @@ Build wizard personal, typecheck, lint, 83 tes terkait, dan sembilan SVG acuan l
 Versi Worker `6c48baf3-e9b2-43a9-951b-72f53cf9de45` dari commit `1287545c` melayani 100% trafik produksi. Chromium memverifikasi rank C+ di Select Card dengan semua commit, keempat gaya rank, tiga statistik PR tambahan, dan Copy Markdown dengan URL produksi. `/health` merespons HTTP 200. Stats, Top Languages, Repo Card, Streak, dan Combined merespons HTTP 200 dengan SVG yang valid. [Wizard produksi](https://stats-display.teosofihidayahagung.workers.dev/frontend/)
 
 Permintaan Stats pertama untuk satu URL uji membutuhkan 1.038 ms dari klien dan 14 ms CPU Worker. Ulangan URL yang sama membutuhkan 79 ms dari klien dan 1 ms CPU. Dua sampel lain dengan variasi rank masing-masing memakai CPU 8 ms. Keempat invokasi berstatus `ok`. Satu sampel melewati acuan 10 ms Workers Free. Distribusi p95 produksi masih perlu diukur. [Batas CPU Workers](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)
+
+## Rank Combined, GitHub Gist Pin, dan WakaTime
+
+13 Desember 2026 WIB. Seluruh 913 tes lulus di Node 24. Build personal, typecheck, lint berkas yang direvisi, dan Wrangler dry run lulus. Chromium mengukur jarak 32 piksel antara nilai Stats dan cincin persentil pada Combined dengan tema GitHub terang dan gelap di Worker lokal. Kedua panel atas selebar 446 piksel, dan panel Streak selebar 900 piksel.
+
+Kedua kartu tambahan menampilkan preview contoh berlabel di wizard. Worker lokal menampilkan statistik nyata dengan satu profil WakaTime publik uji dan mengembalikan SVG informatif untuk daftar Gist publik akun proyek yang kosong. Tes rute memverifikasi sumber WakaTime yang tetap, visibilitas statistik bahasa, serta pemeriksaan kepemilikan dan visibilitas Gist.

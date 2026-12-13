@@ -3,24 +3,33 @@ import {
   renderCombinedCard,
   renderContributionStreak,
   renderError,
+  renderGistCard,
   renderRepoCard,
   renderStatsCard,
   renderTopLanguages,
+  renderWakatimeCard,
 } from "@stats-organization/github-readme-stats-core/renderers";
 
 import project from "../project.json" with { type: "json" };
 
 import { calendarYear, publicContributionStreak } from "./contributions.js";
-import { publicLanguages, publicRepo, publicStats } from "./github.js";
+import {
+  publicGist,
+  publicLanguages,
+  publicRepo,
+  publicStats,
+} from "./github.js";
 import { RequestError } from "./http.js";
 import { parseOptions } from "./options.js";
 import type { CardRoute } from "./options.js";
+import { publicWakaTimeStats } from "./wakatime.js";
 
 export { calendarYear };
 
 interface Env {
   GITHUB_USERNAME: string;
   GITHUB_PUBLIC_READ_TOKEN?: string;
+  WAKATIME_USERNAME?: string;
   STATS_CACHE_SECONDS?: string;
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
@@ -62,8 +71,12 @@ function getRoute(pathname: string): CardRoute | undefined {
       return "stats";
     case "/api/top-langs":
       return "top-langs";
+    case "/api/wakatime":
+      return "wakatime";
     case "/api/pin":
       return "pin";
+    case "/api/gist":
+      return "gist";
     case "/api/streak":
     case "/api/contributions":
       return "streak";
@@ -81,6 +94,12 @@ function cacheDuration(value: string | undefined): number {
     : 3600;
 }
 
+const cacheVersions: Partial<Record<CardRoute, string>> = {
+  stats: "public-v2",
+  streak: "public-v4",
+  combined: "public-v5",
+};
+
 async function combinedSvg(
   ctx: ExecutionContext,
   origin: string,
@@ -88,8 +107,8 @@ async function combinedSvg(
     ReturnType<typeof parseOptions>,
     { route: "combined" }
   >["options"],
-): Promise<string> {
-  const { year, langs_count, ...style } = options;
+): Promise<{ body: string; cacheable: boolean }> {
+  const { year, langs_count, rank_icon, hide_rank, ...style } = options;
   async function load(
     path: string,
     params: Record<string, string | number | boolean | undefined>,
@@ -109,13 +128,18 @@ async function combinedSvg(
         "One or more GitHub cards are temporarily unavailable.",
       );
     }
-    return response.text();
+    return {
+      body: await response.text(),
+      cacheable: response.headers.get("Cache-Control") !== "no-store",
+    };
   }
   const [stats, languages, streak] = await Promise.all([
     // Nested SVG images can be rendered with their animations paused at frame zero.
     load("/api/stats", {
       ...style,
       ...combinedCardDefaults.stats,
+      rank_icon,
+      hide_rank,
       disable_animations: true,
     }),
     load("/api/top-langs", {
@@ -130,7 +154,14 @@ async function combinedSvg(
       year,
     }),
   ]);
-  return renderCombinedCard(project.displayName, { stats, languages, streak });
+  return {
+    body: renderCombinedCard(project.displayName, {
+      stats: stats.body,
+      languages: languages.body,
+      streak: streak.body,
+    }),
+    cacheable: stats.cacheable && languages.cacheable && streak.cacheable,
+  };
 }
 
 async function publicSvg(
@@ -144,7 +175,12 @@ async function publicSvg(
     throw new RequestError(503, "This card is temporarily unavailable.");
   }
 
-  const card = parseOptions(route, url.searchParams, username);
+  const wakatimeUsername = env.WAKATIME_USERNAME?.trim();
+  const card = parseOptions(
+    route,
+    url.searchParams,
+    route === "wakatime" ? wakatimeUsername : username,
+  );
   const token = env.GITHUB_PUBLIC_READ_TOKEN?.trim();
   const github = {
     username,
@@ -154,12 +190,7 @@ async function publicSvg(
   const storage = globalThis.caches as
     (CacheStorage & { default?: Cache }) | undefined;
   const cache = ttl > 0 ? storage?.default : undefined;
-  const cacheVersion =
-    route === "combined" || route === "streak"
-      ? "public-v4"
-      : route === "stats"
-        ? "public-v2"
-        : "public-v1";
+  const cacheVersion = cacheVersions[route] ?? "public-v1";
   const key = new URL(
     `/api/cache/${cacheVersion}/${username}/${route}`,
     url.origin,
@@ -173,6 +204,9 @@ async function publicSvg(
   }
   for (const [name, value] of Object.entries(card.options)) {
     key.searchParams.set(name, JSON.stringify(value));
+  }
+  if (card.route === "wakatime" && wakatimeUsername) {
+    key.searchParams.set("wakatime_username", wakatimeUsername);
   }
   key.searchParams.sort();
   const cacheRequest = new Request(key);
@@ -228,12 +262,29 @@ async function publicSvg(
       body = renderTopLanguages(languages, languageOptions);
       break;
     }
+    case "wakatime": {
+      const stats = await publicWakaTimeStats(wakatimeUsername);
+      body = renderWakatimeCard(stats, {
+        langs_count: 20,
+        ...card.options,
+      });
+      cacheable =
+        stats.is_coding_activity_visible && stats.is_other_usage_visible;
+      break;
+    }
     case "pin": {
       const { repo, card_width: width, ...pinOptions } = card.options;
       body = renderRepoCard(await publicRepo(github, repo), {
         ...pinOptions,
         ...(width === undefined ? {} : { card_width_input: width }),
       });
+      break;
+    }
+    case "gist": {
+      const { id, ...style } = card.options;
+      const gist = await publicGist(github, id);
+      cacheable = gist.starsCount !== null && gist.forksCount !== null;
+      body = renderGistCard(gist, style);
       break;
     }
     case "streak": {
@@ -249,7 +300,7 @@ async function publicSvg(
       break;
     }
     case "combined": {
-      body = await combinedSvg(ctx, url.origin, card.options);
+      ({ body, cacheable } = await combinedSvg(ctx, url.origin, card.options));
       break;
     }
   }
