@@ -139,3 +139,11 @@ Permintaan Stats pertama untuk satu URL uji membutuhkan 1.038 ms dari klien dan 
 Kedua kartu tambahan menampilkan preview contoh berlabel di wizard. Worker lokal menampilkan statistik nyata dengan satu profil WakaTime publik uji dan mengembalikan SVG informatif untuk daftar Gist publik akun proyek yang kosong. Tes rute memverifikasi sumber WakaTime yang tetap, visibilitas statistik bahasa, serta pemeriksaan kepemilikan dan visibilitas Gist.
 
 Versi Worker `49dfebb8-5b57-47bf-9c98-d1f4fa71fbb3` dari commit `7919dc9d` melayani 100% trafik produksi. Chromium memverifikasi rank dan persentil Combined, dua preview contoh, serta URL produksi yang disalin untuk ketiga kartu. Combined dengan rank huruf dan dengan rank tersembunyi masing-masing merespons HTTP 200 dalam 1.271 ms dan 726 ms pada pengujian klien. Top Languages, Streak, Repo Card, dan `/health` juga merespons HTTP 200. `/api/gist` dan `/api/wakatime` mengembalikan SVG HTTP 404 yang menjelaskan bahwa akun belum punya Gist publik dan profil publik WakaTime belum dikonfigurasi.
+
+## Sumber data dan ekspor Gist serta WakaTime
+
+13 Desember 2026 WIB. Versi Worker `7b1268e4-28cd-453d-8682-e6d4f263cfe6` dari commit `a374b36a` melayani 100% trafik produksi. Build personal, kedua typecheck, lint berkas yang direvisi, 933 tes, dan Wrangler dry run dengan bundle 82,15 KiB setelah gzip lulus.
+
+Kedua rute contoh merespons HTTP 200 dengan SVG berlabel. Kartu produksi dari profil WakaTime publik uji merespons HTTP 200 dan menampilkan statistik bahasa. Gist yang kosong dan profil WakaTime yang tidak ditemukan merespons HTTP 404. Permintaan Gist yang menggabungkan contoh dan ID mendapat HTTP 400. Combined masih menampilkan rank dan `/health` merespons HTTP 200.
+
+Chromium memverifikasi Display Card, Copy URL, Copy Markdown, dan Download PNG untuk kedua contoh. URL contoh membawa `demo=true`. Ketika sumber publik tidak tersedia, ketiga tombol ekspor dinonaktifkan dan **Change data source** membawa pengguna kembali ke input yang masih tersimpan. Chromium juga memverifikasi URL profil publik WakaTime dapat menghasilkan dan menyalin kartu dengan statistik bahasa nyata.

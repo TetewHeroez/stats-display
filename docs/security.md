@@ -1,6 +1,6 @@
 # Batas data publik
 
-Worker menerima kartu untuk satu akun yang cocok dengan konfigurasi, `tetewheroez`. Validasi metode, rute, dan parameter berjalan sebelum akses GitHub. Repo Card menerima nama dari `apps/worker/project.json` dan memeriksa ulang nama, pemilik, serta visibilitas dari REST GitHub pada cache miss. Top Languages memakai repo publik milik akun proyek dan mengecualikan fork.
+Kartu GitHub memakai satu akun yang cocok dengan konfigurasi, `tetewheroez`. Validasi metode, rute, dan parameter berjalan sebelum akses GitHub. Repo Card menerima nama dari `apps/worker/project.json` dan memeriksa ulang nama, pemilik, serta visibilitas dari REST GitHub pada cache miss. Top Languages memakai repo publik milik akun proyek dan mengecualikan fork.
 
 Stats, Top Languages, dan Repo Card mengambil data dari `api.github.com` dengan path yang ditetapkan Worker. Streak membaca fragmen kalender profil GitHub tanpa login melalui host `github.com`. Worker menghitung total dan panjang streak dari angka publik sebelum merender SVG. Redirect upstream dan galat GitHub menghasilkan pesan generik. SVG memakai opsi warna dan tema yang divalidasi, CSP, dan `nosniff`.
 
