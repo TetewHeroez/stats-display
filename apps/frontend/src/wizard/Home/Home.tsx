@@ -65,6 +65,13 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
     ),
   );
 
+  const publicCardSource =
+    selectedCard === CardType.GIST
+      ? cardOptions.gistSource
+      : selectedCard === CardType.WAKATIME
+        ? cardOptions.wakatimeSource
+        : undefined;
+
   const setCardOption = useCallback<
     <K extends keyof CardOptions>(key: K, value: CardOptions[K]) => void
   >((key, value) => {
@@ -243,8 +250,12 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
               )}
               {PERSONAL_MODE && stage !== 4 && (
                 <p className="mt-2">
-                  {stage !== 1 && selectedCard === CardType.WAKATIME ? (
-                    "This preview uses sample data."
+                  {stage !== 1 && publicCardSource ? (
+                    publicCardSource === "example" ? (
+                      "This card uses example data."
+                    ) : (
+                      "This preview uses example data. Display Card loads the public source you selected."
+                    )
                   ) : (
                     <>
                       {stage === 1 || (stage === 2 && hasStreak)
@@ -295,12 +306,17 @@ export function HomeScreen({ stage, setStage }: HomeScreenProps): JSX.Element {
               filename={cardBuilder.filename()}
               link={cardDescriptor.link}
               alt={cardDescriptor.alt}
+              onModifyParameters={() => {
+                setStage(2);
+              }}
               theme={theme}
               card={themeBuilder}
               animatePreview={hasStreak}
               guestHint={
                 PERSONAL_MODE
-                  ? "GitHub may cache the image in your README."
+                  ? publicCardSource === "example"
+                    ? "This card uses example data. GitHub may cache the image in your README."
+                    : "GitHub may cache the image in your README."
                   : isAuthenticated
                     ? null
                     : `Replace the sample ${cardDescriptor.guestHint} with your own after copying your Markdown or URL!`

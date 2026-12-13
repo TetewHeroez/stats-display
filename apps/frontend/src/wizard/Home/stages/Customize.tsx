@@ -31,6 +31,12 @@ import {
 } from "../../models/CardType";
 import type { CardUrlBuilder } from "../../models/CardUrl";
 import type { StageIndex } from "../../models/Stage";
+import {
+  PUBLIC_GIST_ID,
+  PUBLIC_WAKATIME_USERNAME,
+  publicGistId,
+  publicWakatimeUsername,
+} from "../buildCardUrl";
 import type { CardOptions } from "../cardOptions";
 
 /**
@@ -70,6 +76,9 @@ export function CustomizeStage({
   const cardType = selectedCard;
   const isAuthenticated = useIsAuthenticated();
   const yearId = useId();
+  const dataSourceId = useId();
+  const publicProfileId = useId();
+  const publicProfileHintId = useId();
   const hasStreak =
     cardType === CardType.STREAK || cardType === CardType.COMBINED;
   const [currentYear] = useState(() => new Date().getUTCFullYear());
@@ -82,7 +91,9 @@ export function CustomizeStage({
     selectedUserId,
     repo,
     gist,
+    gistSource,
     wakatimeUser,
+    wakatimeSource,
     selectedStatsRank,
     selectedLanguagesLayout,
     selectedWakatimeLayout,
@@ -99,6 +110,16 @@ export function CustomizeStage({
     enableAnimations,
     usePercent,
   } = options;
+
+  const isGist = cardType === CardType.GIST;
+  const dataSource = isGist ? gistSource : wakatimeSource;
+  const publicProfile = isGist ? gist : wakatimeUser;
+  const profileValue = isGist
+    ? publicGistId(publicProfile)
+    : publicWakatimeUsername(publicProfile);
+  const profilePattern = isGist ? PUBLIC_GIST_ID : PUBLIC_WAKATIME_USERNAME;
+  const invalidPublicProfile =
+    profileValue !== "" && !profilePattern.test(profileValue);
 
   return (
     <div className="w-full flex flex-wrap">
@@ -237,26 +258,64 @@ export function CustomizeStage({
             disabled={!isAuthenticated}
           />
         )}
-        {PERSONAL_MODE && cardType === CardType.GIST && (
-          <TextSection
-            title="Gist ID"
-            description="Enter the ID of a public Gist owned by this GitHub account or paste its Gist URL. Leave blank to use the first public Gist."
-            placeholder="Use first public Gist"
-            value={gist}
-            onValueChange={(value) => {
-              onOptionChange("gist", value);
-            }}
-            onPaste={(event) => {
-              event.preventDefault();
-              const pasted = event.clipboardData.getData("text").trim();
-              const gistUrl =
-                /^https:\/\/gist\.github\.com\/([^/?#]+)(?:\/([^/?#]+))?/i.exec(
-                  pasted,
+        {PERSONAL_MODE && (isGist || cardType === CardType.WAKATIME) && (
+          <Section title="Data Source" titleId={dataSourceId}>
+            <select
+              aria-labelledby={dataSourceId}
+              className="text-base select select-sm w-52 mt-2"
+              value={dataSource}
+              onChange={(event) => {
+                onOptionChange(
+                  isGist ? "gistSource" : "wakatimeSource",
+                  event.target.value === "public" ? "public" : "example",
                 );
-              onOptionChange("gist", gistUrl?.[2] ?? gistUrl?.[1] ?? pasted);
-            }}
-          />
+              }}
+            >
+              <option value="example">Example data</option>
+              <option value="public">
+                {isGist ? "Public GitHub Gist" : "Public WakaTime profile"}
+              </option>
+            </select>
+          </Section>
         )}
+        {PERSONAL_MODE &&
+          (isGist || cardType === CardType.WAKATIME) &&
+          dataSource === "public" && (
+            <Section
+              title={isGist ? "Gist ID" : "WakaTime Username"}
+              titleId={publicProfileId}
+            >
+              <p>
+                {isGist
+                  ? "Enter a public Gist ID or paste a Gist URL owned by this GitHub account. Leave blank to use the first public Gist."
+                  : "Enter a public WakaTime username or paste its profile URL. Leave blank to use the configured profile."}
+              </p>
+              <input
+                aria-labelledby={publicProfileId}
+                aria-invalid={invalidPublicProfile || undefined}
+                aria-describedby={
+                  invalidPublicProfile ? publicProfileHintId : undefined
+                }
+                className="input mt-2 w-3/4 min-w-48 max-w-xl"
+                type="text"
+                value={publicProfile}
+                placeholder={isGist ? "Use first public Gist" : "@username"}
+                onChange={(event) => {
+                  onOptionChange(
+                    isGist ? "gist" : "wakatimeUser",
+                    event.target.value,
+                  );
+                }}
+              />
+              {invalidPublicProfile && (
+                <p id={publicProfileHintId} className="mt-2 text-error">
+                  {isGist
+                    ? "Use a hexadecimal Gist ID or a gist.github.com URL."
+                    : "Use a WakaTime username other than current. Enter up to 64 letters, numbers, underscores, dots, or hyphens, starting with a letter, number, or underscore."}
+                </p>
+              )}
+            </Section>
+          )}
         {!PERSONAL_MODE && cardType === CardType.GIST && (
           <TextSection
             title="Repository"
@@ -297,14 +356,6 @@ export function CustomizeStage({
             }}
             disabled={!isAuthenticated}
           />
-        )}
-        {PERSONAL_MODE && cardType === CardType.WAKATIME && (
-          <Section title="WakaTime Profile">
-            <p>
-              The finished card shows activity from the public WakaTime profile
-              configured for this project.
-            </p>
-          </Section>
         )}
         {!PERSONAL_MODE && cardType === CardType.WAKATIME && (
           <TextSection
@@ -410,7 +461,7 @@ export function CustomizeStage({
                 value !== undefined &&
                   (cardType === CardType.COMBINED ||
                     (PERSONAL_MODE && cardType === CardType.WAKATIME))
-                  ? Math.max(1, Math.min(Math.trunc(value), 20))
+                  ? Math.max(1, Math.min(value, 20))
                   : value,
               );
             }}

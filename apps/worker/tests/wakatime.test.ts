@@ -35,16 +35,20 @@ function request(path: string, configuredUsername = profile) {
   );
 }
 
-beforeEach(() => {
-  upstream.mockReset();
+function mockProfile(username: string) {
   upstream.mockImplementation((input, init) => {
     expect(input instanceof Request ? input.url : input.toString()).toBe(
-      `https://wakatime.com/api/v1/users/${profile}/stats?is_including_today=true`,
+      `https://wakatime.com/api/v1/users/${username}/stats?is_including_today=true`,
     );
     expect(new Headers(init?.headers).has("Authorization")).toBe(false);
     expect(init?.redirect).toBe("manual");
     return Promise.resolve(Response.json({ data: stats }));
   });
+}
+
+beforeEach(() => {
+  upstream.mockReset();
+  mockProfile(profile);
   vi.stubGlobal("fetch", upstream);
   vi.stubGlobal("caches", undefined);
 });
@@ -54,6 +58,55 @@ afterEach(() => {
 });
 
 describe("WakaTime card", () => {
+  it("renders a labeled example without contacting WakaTime", async () => {
+    const response = await request(
+      "?demo=true&custom_title=Coding%20Activity&theme=dark&layout=compact",
+      "",
+    );
+    const svg = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(svg).toContain("Example &#183; Coding Activity");
+    expect(svg).toContain("TypeScript");
+    expect(svg).toContain("Python");
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("keeps the example label visible with the card title hidden", async () => {
+    const response = await request(
+      "?demo=true&hide_title=true&custom_title=Coding%20Activity",
+    );
+    const svg = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(svg).toContain(">Example</text>");
+    expect(svg).not.toContain("Coding Activity");
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("preserves example percentages after limiting a previous response", async () => {
+    const preview = "?demo=true&display_format=percent&layout=compact";
+    const limited = await request(`${preview}&langs_count=1`);
+    expect(await limited.text()).toContain("TypeScript - 100.00 %");
+
+    const complete = await request(preview);
+    const svg = await complete.text();
+    expect(svg).toContain("TypeScript - 50.00 %");
+    expect(svg).toContain("Python - 30.00 %");
+    expect(svg).toContain("CSS - 20.00 %");
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("rejects a WakaTime username alongside the example flag", async () => {
+    const response = await request("?demo=true&username=public-member");
+
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(
+      "Choose an example or a WakaTime username.",
+    );
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
   it("renders the configured public profile with the upstream theme and layout options", async () => {
     const response = await request(
       `?username=${profile}&theme=dark&layout=compact&display_format=percent&disable_animations=true`,
@@ -67,13 +120,63 @@ describe("WakaTime card", () => {
     expect(upstream).toHaveBeenCalledOnce();
   });
 
-  it.each(["?username=someone-else", "?api_domain=example.com"])(
-    "rejects %s before making a request",
-    async (query) => {
-      expect((await request(query)).status).toBe(400);
-      expect(upstream).not.toHaveBeenCalled();
-    },
-  );
+  it("looks up a supplied public username without a configured default", async () => {
+    mockProfile("public-member_1");
+
+    const response = await request("?username=public-member_1", "");
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("TypeScript");
+    expect(upstream).toHaveBeenCalledOnce();
+  });
+
+  it("caches public cards for the selected profile, independent of the default", async () => {
+    const entries = new Map<string, Response>();
+    vi.stubGlobal("caches", {
+      default: {
+        match: (key: Request) => Promise.resolve(entries.get(key.url)?.clone()),
+        put: (key: Request, value: Response) => {
+          entries.set(key.url, value);
+          return Promise.resolve();
+        },
+      },
+    });
+    upstream.mockImplementation((input) => {
+      const pathname = new URL(input instanceof Request ? input.url : input)
+        .pathname;
+      const name = pathname.includes(profile) ? "TypeScript" : "Python";
+      return Promise.resolve(
+        Response.json({
+          data: { ...stats, languages: [{ ...language, name }] },
+        }),
+      );
+    });
+
+    expect(await (await request("")).text()).toContain("TypeScript");
+    expect(await (await request("?username=public-member")).text()).toContain(
+      "Python",
+    );
+    expect(await (await request(`?username=${profile}`, "")).text()).toContain(
+      "TypeScript",
+    );
+    expect(await (await request("", "public-member")).text()).toContain(
+      "Python",
+    );
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    "?username=..",
+    "?username=Current",
+    "?username=%40someone",
+    "?username=someone%2Fstats",
+    "?username=https%3A%2F%2Fexample.com",
+    "?username=public-member&username=other",
+    "?api_domain=example.com",
+  ])("rejects %s before making a request", async (query) => {
+    expect((await request(query)).status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
 
   it("returns an explanatory SVG if no WakaTime profile is configured", async () => {
     const response = await request("", "");
@@ -84,16 +187,35 @@ describe("WakaTime card", () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 
-  it("omits language data and avoids caching when WakaTime marks it private", async () => {
+  it.each([
+    { is_coding_activity_visible: false },
+    { is_language_usage_visible: false, is_other_usage_visible: true },
+  ])(
+    "returns an uncached error when WakaTime marks stats private",
+    async (privacy) => {
+      upstream.mockResolvedValueOnce(
+        Response.json({ data: { ...stats, ...privacy } }),
+      );
+      const response = await request("");
+      const svg = await response.text();
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(svg).not.toContain("TypeScript");
+      expect(svg).toContain(
+        "Public WakaTime stats are unavailable for this profile.",
+      );
+    },
+  );
+
+  it("renders a no-activity card for a public profile with no language stats", async () => {
     upstream.mockResolvedValueOnce(
-      Response.json({ data: { ...stats, is_language_usage_visible: false } }),
+      Response.json({ data: { ...stats, languages: [] } }),
     );
     const response = await request("");
     const svg = await response.text();
     expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(svg).not.toContain("TypeScript");
     expect(svg).toContain("WakaTime Stats");
+    expect(svg).not.toContain("TypeScript");
   });
 
   it("uses only valid language data and escapes text for the SVG", async () => {

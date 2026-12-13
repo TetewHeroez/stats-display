@@ -6,6 +6,8 @@ import { DEFAULT_OPTION as STATS_DEFAULT_RANK } from "../components/Home/StatsRa
 import { DEFAULT_OPTION as WAKATIME_DEFAULT_LAYOUT } from "../components/Home/WakatimeLayoutSection";
 import { CardType } from "../models/CardType";
 
+type CardDataSource = "example" | "public";
+
 /**
  * All user-tunable card parameters collected during the customize stage.
  * Held as a single state object in `HomeScreen` and updated one key at a time.
@@ -14,7 +16,9 @@ export interface CardOptions {
   selectedUserId: string;
   repo: string;
   gist: string;
+  gistSource: CardDataSource;
   wakatimeUser: string;
+  wakatimeSource: CardDataSource;
   selectedStatsRank: SelectOption;
   selectedLanguagesLayout: SelectOption;
   selectedWakatimeLayout: SelectOption;
@@ -41,7 +45,9 @@ export function getDefaultCardOptions(
     selectedUserId: userId,
     repo,
     gist: PERSONAL_MODE ? "" : DEMO_GIST,
+    gistSource: "example",
     wakatimeUser: PERSONAL_MODE ? "" : DEMO_WAKATIME_USER,
+    wakatimeSource: "example",
     selectedStatsRank: STATS_DEFAULT_RANK,
     selectedLanguagesLayout: LANGUAGES_DEFAULT_LAYOUT,
     selectedWakatimeLayout: WAKATIME_DEFAULT_LAYOUT,

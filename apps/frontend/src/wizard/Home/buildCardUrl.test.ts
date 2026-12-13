@@ -16,7 +16,9 @@ const baseOptions: CardOptions = {
   selectedUserId: "john",
   repo: "repo1",
   gist: "gist1",
+  gistSource: "example",
   wakatimeUser: "wakaUser",
+  wakatimeSource: "example",
   selectedStatsRank: STATS_DEFAULT_RANK,
   selectedLanguagesLayout: LANGUAGES_DEFAULT_LAYOUT,
   selectedWakatimeLayout: WAKATIME_DEFAULT_LAYOUT,
@@ -156,11 +158,24 @@ describe("buildCardUrl", () => {
     expect(result.toString()).toBe("/gist?id=gist1&disable_animations=true");
   });
 
-  it("uses the first public Gist by default in personal mode", () => {
+  it.each([
+    [CardType.GIST, "/gist", "gist_card"],
+    [CardType.WAKATIME, "/wakatime", "wakatime_card"],
+  ])(
+    "uses a hosted example for %s in personal mode",
+    (card, path, filename) => {
+      const result = buildCardUrl(USER_ID, card, baseOptions, true);
+
+      expect(result.toString()).toBe(`${path}?demo=true`);
+      expect(result.filename()).toBe(filename);
+    },
+  );
+
+  it("uses the first public Gist when the public source has no ID", () => {
     const result = buildCardUrl(
       USER_ID,
       CardType.GIST,
-      { ...baseOptions, gist: "" },
+      { ...baseOptions, gist: "", gistSource: "public" },
       true,
     );
 
@@ -173,7 +188,8 @@ describe("buildCardUrl", () => {
       CardType.GIST,
       {
         ...baseOptions,
-        gist: " ABC123 ",
+        gist: "https://gist.github.com/tetewheroez/ABC123/revision#example",
+        gistSource: "public",
         enableAnimations: false,
         showOwner: true,
       },
@@ -205,6 +221,8 @@ describe("buildCardUrl", () => {
       CardType.WAKATIME,
       {
         ...baseOptions,
+        wakatimeUser: "",
+        wakatimeSource: "public",
         selectedWakatimeLayout: {
           id: 3,
           value: "hide_progress",
@@ -219,6 +237,31 @@ describe("buildCardUrl", () => {
     expect(result.toString()).toBe(
       "/wakatime?hide_progress=true&card_width=315&langs_count=4&display_format=percent",
     );
+  });
+
+  it.each([
+    "@actual-profile",
+    "https://wakatime.com/@actual-profile/?ref=wizard",
+  ])("uses the requested public WakaTime profile from %s", (input) => {
+    const result = buildCardUrl(
+      USER_ID,
+      CardType.WAKATIME,
+      { ...baseOptions, wakatimeUser: input, wakatimeSource: "public" },
+      true,
+    );
+
+    expect(result.toString()).toBe("/wakatime?username=actual-profile");
+  });
+
+  it("keeps a malformed WakaTime profile separate from the configured default", () => {
+    const result = buildCardUrl(
+      USER_ID,
+      CardType.WAKATIME,
+      { ...baseOptions, wakatimeUser: "@", wakatimeSource: "public" },
+      true,
+    );
+
+    expect(result.toString()).toBe("/wakatime?username=%40");
   });
 
   it("adds non-default layouts", () => {

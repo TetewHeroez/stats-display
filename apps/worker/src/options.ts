@@ -10,6 +10,7 @@ import project from "../project.json" with { type: "json" };
 import { earliestContributionYear } from "./contributions.js";
 import { isGistId } from "./github.js";
 import { RequestError } from "./http.js";
+import { isWakaTimeUsername } from "./wakatime.js";
 
 const statNames = [
   "stars",
@@ -149,6 +150,8 @@ const languageRules = {
 
 const wakatimeRules = {
   ...commonRules,
+  demo: booleanOption,
+  username: (value: string) => (isWakaTimeUsername(value) ? value : invalid()),
   hide: listOption,
   hide_title: booleanOption,
   hide_progress: booleanOption,
@@ -175,6 +178,7 @@ const pinRules = {
 
 const gistRules = {
   ...styleRules,
+  demo: booleanOption,
   id: (value: string) => (isGistId(value) ? value.toLowerCase() : invalid()),
   show_owner: booleanOption,
   browser_rendering: booleanOption,
@@ -226,7 +230,7 @@ type ParsedCard =
 export function parseOptions(
   route: CardRoute,
   params: URLSearchParams,
-  username: string | undefined,
+  username: string,
 ): ParsedCard {
   const seen = new Set<string>();
   if (params.size > 32) {
@@ -247,7 +251,7 @@ export function parseOptions(
     seen.add(key);
 
     if (
-      (key === "username" && value === username) ||
+      (key === "username" && route !== "wakatime" && value === username) ||
       (key === "client" && value === "wizard")
     ) {
       continue;
@@ -273,6 +277,14 @@ export function parseOptions(
 
   if (route === "pin" && options["repo"] === undefined) {
     throw new RequestError(400, "A repository is required.");
+  }
+  if (options["demo"] === true) {
+    if (route === "gist" && options["id"] !== undefined) {
+      throw new RequestError(400, "Choose an example or a Gist ID.");
+    }
+    if (route === "wakatime" && options["username"] !== undefined) {
+      throw new RequestError(400, "Choose an example or a WakaTime username.");
+    }
   }
   return { route, options } as ParsedCard;
 }

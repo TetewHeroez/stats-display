@@ -26,9 +26,11 @@ curl -fsS 'http://localhost:8787/api/pin?repo=stats-display' -o /tmp/stats-displ
 
 ## Gist publik dan WakaTime
 
-GitHub Gist Pin memakai Gist publik dari akun GitHub proyek. Gunakan `/api/gist` untuk mengambil Gist pertama dalam daftar publik, atau tambahkan `id` untuk memilih Gist tertentu.
+GitHub Gist Pin memakai Gist publik dari akun GitHub proyek. Pilih **Public GitHub Gist** di wizard dan masukkan ID atau URL Gist. ID kosong mengambil Gist pertama dalam daftar publik.
 
-Untuk data WakaTime, atur `WAKATIME_USERNAME` sebagai variabel teks Worker dengan username profil publik. Aktifkan visibilitas aktivitas coding dan statistik bahasa pada profil WakaTime, lalu uji `/api/wakatime`. Jika variabel ditambahkan lewat dashboard, gunakan `wrangler deploy --keep-vars` pada deployment berikutnya. [WakaTime Stats API](https://wakatime.com/developers#stats) · [Variabel Wrangler](https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables)
+Untuk WakaTime, pilih **Public WakaTime profile** di wizard dan masukkan username atau URL profil publik. Aktifkan visibilitas aktivitas coding dan statistik bahasa pada profil WakaTime. URL kartu menerima `username`. Variabel Worker `WAKATIME_USERNAME` bersifat opsional dan dipakai ketika URL tidak memiliki `username`. [WakaTime Stats API](https://wakatime.com/developers#stats)
+
+Gunakan **Example data** untuk membuat kartu contoh yang bisa dilihat, disalin, dan diunduh tanpa profil publik. URL yang disalin menyertakan `demo=true`.
 
 ## Pengujian Workers Free
 

@@ -1,10 +1,12 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { JSX } from "react";
 import { toast } from "react-toastify";
 import type { ToastOptions } from "react-toastify";
 
 import { CARD_PROTOCOL, HOST } from "../../../constants";
+import { PERSONAL_MODE, PERSONAL_USERNAME } from "../../../personal";
 import { CardImage } from "../../components/Card/CardImage";
+import type { CardPreviewStatus } from "../../components/Card/SvgInline";
 import { downloadSvgAsPng } from "../../components/Card/downloadSvgAsPng";
 import { getCardThemeBackdrop } from "../../components/Card/themeBackdrop";
 import { Button } from "../../components/Generic/Button";
@@ -22,6 +24,17 @@ const TOAST_OPTIONS: ToastOptions = {
 
 const BUTTON_CLASS = "m-4 w-60 flex justify-center";
 
+const sourceHelp = new Map([
+  [
+    "/api/gist",
+    `Choose a public Gist owned by ${PERSONAL_USERNAME}, or switch to Example data.`,
+  ],
+  [
+    "/api/wakatime",
+    "Enter a public WakaTime username with coding activity and languages shared, or switch to Example data.",
+  ],
+]);
+
 interface DisplayStageProps {
   filename: string;
   link: string;
@@ -30,6 +43,7 @@ interface DisplayStageProps {
   card: CardUrlBuilder;
   animatePreview: boolean;
   guestHint: string | null;
+  onModifyParameters?: () => void;
 }
 
 export function DisplayStage({
@@ -40,9 +54,20 @@ export function DisplayStage({
   card,
   animatePreview,
   guestHint,
+  onModifyParameters,
 }: DisplayStageProps): JSX.Element {
   const isDark = useIsDarkTheme();
   const previewRef = useRef<HTMLDivElement>(null);
+  const [previewStatus, setPreviewStatus] =
+    useState<CardPreviewStatus>("loading");
+  const imageUrl = card.toApiUrl(HOST, CARD_PROTOCOL);
+  const help = PERSONAL_MODE
+    ? sourceHelp.get(new URL(imageUrl).pathname)
+    : undefined;
+  const disableExport = help !== undefined && previewStatus !== "ready";
+  const showRecovery =
+    help !== undefined &&
+    (previewStatus === "unavailable" || previewStatus === "error");
 
   const downloadPNG = () => {
     const svg = previewRef.current?.shadowRoot?.querySelector("svg");
@@ -76,10 +101,9 @@ export function DisplayStage({
             <Button
               variant="primary"
               className={BUTTON_CLASS}
+              disabled={disableExport}
               onClick={() => {
-                copy(
-                  `[![${alt}](${card.toApiUrl(HOST, CARD_PROTOCOL)})](${link})`,
-                );
+                copy(`[![${alt}](${imageUrl})](${link})`);
               }}
             >
               Copy Markdown
@@ -87,8 +111,9 @@ export function DisplayStage({
             <Button
               variant="soft"
               className={BUTTON_CLASS}
+              disabled={disableExport}
               onClick={() => {
-                copy(card.toApiUrl(HOST, CARD_PROTOCOL));
+                copy(imageUrl);
               }}
             >
               Copy URL
@@ -96,6 +121,7 @@ export function DisplayStage({
             <Button
               variant="soft"
               className={BUTTON_CLASS}
+              disabled={disableExport}
               onClick={downloadPNG}
             >
               Download PNG
@@ -113,8 +139,32 @@ export function DisplayStage({
             card={animatePreview ? card : card.disableAnimations()}
             stage={4}
             className="flex justify-center"
+            onStatusChange={help === undefined ? undefined : setPreviewStatus}
             ref={previewRef}
           />
+          {showRecovery && (
+            <div className="rounded-sm bg-base-200 p-5" role="status">
+              <p className="font-semibold">
+                {previewStatus === "error"
+                  ? "Card temporarily unavailable"
+                  : "Public data unavailable"}
+              </p>
+              <p className="mt-2">
+                {previewStatus === "error"
+                  ? "Try opening Display Card again in a moment."
+                  : help}
+              </p>
+              {onModifyParameters && (
+                <Button
+                  variant="soft"
+                  className="mt-4"
+                  onClick={onModifyParameters}
+                >
+                  Change data source
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

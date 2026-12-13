@@ -13,6 +13,7 @@ import {
 import project from "../project.json" with { type: "json" };
 
 import { calendarYear, publicContributionStreak } from "./contributions.js";
+import { gistExample, wakatimeExample } from "./examples.js";
 import {
   publicGist,
   publicLanguages,
@@ -96,6 +97,7 @@ function cacheDuration(value: string | undefined): number {
 
 const cacheVersions: Partial<Record<CardRoute, string>> = {
   stats: "public-v2",
+  wakatime: "public-v2",
   streak: "public-v4",
   combined: "public-v5",
 };
@@ -176,11 +178,7 @@ async function publicSvg(
   }
 
   const wakatimeUsername = env.WAKATIME_USERNAME?.trim();
-  const card = parseOptions(
-    route,
-    url.searchParams,
-    route === "wakatime" ? wakatimeUsername : username,
-  );
+  const card = parseOptions(route, url.searchParams, username);
   const token = env.GITHUB_PUBLIC_READ_TOKEN?.trim();
   const github = {
     username,
@@ -205,8 +203,11 @@ async function publicSvg(
   for (const [name, value] of Object.entries(card.options)) {
     key.searchParams.set(name, JSON.stringify(value));
   }
-  if (card.route === "wakatime" && wakatimeUsername) {
-    key.searchParams.set("wakatime_username", wakatimeUsername);
+  if (card.route === "wakatime" && !card.options.demo) {
+    const profile = card.options.username ?? wakatimeUsername;
+    if (profile) {
+      key.searchParams.set("username", JSON.stringify(profile));
+    }
   }
   key.searchParams.sort();
   const cacheRequest = new Request(key);
@@ -263,13 +264,23 @@ async function publicSvg(
       break;
     }
     case "wakatime": {
-      const stats = await publicWakaTimeStats(wakatimeUsername);
+      const { demo, username: requestedUsername, ...style } = card.options;
+      const stats = demo
+        ? wakatimeExample()
+        : await publicWakaTimeStats(requestedUsername ?? wakatimeUsername);
+      const exampleTitle = style.custom_title
+        ? `Example · ${style.custom_title}`
+        : "WakaTime Stats (example)";
       body = renderWakatimeCard(stats, {
         langs_count: 20,
-        ...card.options,
+        ...style,
+        ...(demo
+          ? {
+              hide_title: false,
+              custom_title: style.hide_title ? "Example" : exampleTitle,
+            }
+          : {}),
       });
-      cacheable =
-        stats.is_coding_activity_visible && stats.is_other_usage_visible;
       break;
     }
     case "pin": {
@@ -281,8 +292,8 @@ async function publicSvg(
       break;
     }
     case "gist": {
-      const { id, ...style } = card.options;
-      const gist = await publicGist(github, id);
+      const { demo, id, ...style } = card.options;
+      const gist = demo ? gistExample : await publicGist(github, id);
       cacheable = gist.starsCount !== null && gist.forksCount !== null;
       body = renderGistCard(gist, style);
       break;

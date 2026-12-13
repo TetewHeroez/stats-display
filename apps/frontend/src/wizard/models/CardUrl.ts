@@ -28,6 +28,7 @@ import { CardType } from "./CardType";
  * | description_lines_count |       |           |  ✓  |      |          |
  * | show_owner              |       |           |  ✓  |  ✓   |          |
  * | id (gist)               |       |           |     |  ✓   |          |
+ * | demo (personal mode)    |       |           |     |  ✓  |    ✓     |
  * | display_format          |       |           |     |      |    ✓     |
  * | card_width              |       |           |     |      |    ✓     |
  * | theme                   |   ✓   |     ✓     |  ✓  |  ✓   |    ✓     |
@@ -244,6 +245,9 @@ class GistCardUrl extends CardUrlBase<GistCardUrl> {
     return "gist_card";
   }
 
+  demo() {
+    return this.with("demo", true);
+  }
   gistId(v: string) {
     return this.with("id", v);
   }
@@ -262,9 +266,13 @@ class WakatimeCardUrl extends CardUrlBase<WakatimeCardUrl> {
   }
 
   filename() {
-    return `${this.params.get("username") ?? ""}_card`;
+    const username = this.params.get("username");
+    return username ? `${username}_card` : "wakatime_card";
   }
 
+  demo() {
+    return this.with("demo", true);
+  }
   username(v: string) {
     return this.with("username", v);
   }

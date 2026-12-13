@@ -4,6 +4,10 @@ import { RequestError } from "./http.js";
 
 const WAKATIME_USERNAME = /^[\w][\w.-]{0,63}$/;
 
+export function isWakaTimeUsername(value: string): boolean {
+  return WAKATIME_USERNAME.test(value) && value.toLowerCase() !== "current";
+}
+
 function unavailable(): RequestError {
   return new RequestError(503, "WakaTime data is temporarily unavailable.");
 }
@@ -55,7 +59,7 @@ function publicLanguage(
 export async function publicWakaTimeStats(
   username: string | undefined,
 ): Promise<WakaTimeCardData> {
-  if (!username || !WAKATIME_USERNAME.test(username)) {
+  if (!username || !isWakaTimeUsername(username)) {
     throw new RequestError(404, "No public WakaTime profile is configured.");
   }
   const url = new URL(
@@ -92,12 +96,10 @@ export async function publicWakaTimeStats(
     true;
   const range = typeof stats["range"] === "string" ? stats["range"] : "";
   if (!codingVisible || !languageVisible) {
-    return {
-      range,
-      is_coding_activity_visible: codingVisible,
-      is_other_usage_visible: languageVisible,
-      languages: [],
-    };
+    throw new RequestError(
+      404,
+      "Public WakaTime stats are unavailable for this profile.",
+    );
   }
   const languages = stats["languages"];
   if (stats["is_up_to_date"] === false || !Array.isArray(languages)) {

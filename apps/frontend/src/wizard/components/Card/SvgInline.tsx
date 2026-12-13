@@ -17,23 +17,27 @@ import {
 } from "../../../redux/selectors/userSelectors.js";
 import { renderCard } from "../../renderCard.js";
 
+export type CardPreviewStatus = "loading" | "ready" | "unavailable" | "error";
+
 interface SvgInlineProps {
   url: string;
   stage: number;
   compact?: boolean;
   className?: string;
   forceLoading?: boolean;
+  onStatusChange?: ((status: CardPreviewStatus) => void) | undefined;
   /** Receives the shadow-root host, so a caller can reach the rendered `<svg>`. */
   ref?: Ref<HTMLDivElement> | undefined;
 }
 
-export function SvgInline(props: SvgInlineProps): JSX.Element {
+export function SvgInline(props: SvgInlineProps): JSX.Element | null {
   const {
     url,
     stage,
     className,
     compact = false,
     forceLoading = false,
+    onStatusChange,
     ref,
   } = props;
 
@@ -72,6 +76,7 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
       loadConfigFromEnv(config);
 
       setLoaded(false);
+      onStatusChange?.("loading");
 
       let body: string;
 
@@ -103,6 +108,15 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
           redirect: "error",
           credentials: "omit",
         });
+        if (!response.ok && onStatusChange) {
+          await response.body?.cancel();
+          if (isCurrent) {
+            setSvg(null);
+            setLoaded(true);
+            onStatusChange(response.status < 500 ? "unavailable" : "error");
+          }
+          return;
+        }
         if (
           !response.headers.get("Content-Type")?.startsWith("image/svg+xml")
         ) {
@@ -137,11 +151,13 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
       }
       setSvg(body);
       setLoaded(true);
+      onStatusChange?.("ready");
     };
     void loadSvg().catch((error: unknown) => {
       if (isCurrent) {
         setSvg(null);
         setLoaded(true);
+        onStatusChange?.("error");
       }
       if (!PERSONAL_MODE) {
         console.error(error);
@@ -151,7 +167,7 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
     return () => {
       isCurrent = false;
     };
-  }, [userToken, isAuthenticated, url, stage]);
+  }, [userToken, isAuthenticated, url, stage, onStatusChange]);
 
   useEffect(() => {
     if (loaded && svg && containerRef.current) {
@@ -193,7 +209,7 @@ export function SvgInline(props: SvgInlineProps): JSX.Element {
   }
 
   if (svg === null) {
-    return <p>Card preview unavailable.</p>;
+    return onStatusChange ? null : <p>Card preview unavailable.</p>;
   }
 
   // Render a container div for the shadow DOM

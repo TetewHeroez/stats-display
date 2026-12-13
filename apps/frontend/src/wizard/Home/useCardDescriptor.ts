@@ -13,6 +13,8 @@ import { PERSONAL_MODE } from "../../personal";
 import { CardType } from "../models/CardType";
 import type { CardUrlBuilder } from "../models/CardUrl";
 
+import { PUBLIC_GIST_ID, PUBLIC_WAKATIME_USERNAME } from "./buildCardUrl";
+
 /** Per-card metadata for the final display stage. */
 export interface CardDescriptor {
   /** Sample identity shown to guests (e.g. a sample username or repo). */
@@ -65,29 +67,35 @@ export function useCardDescriptor({
 
   return useMemo<CardDescriptor>(() => {
     const pinRepo = repo.includes("/") ? repo : `${userId}/${repo}`;
-    const statsCardLink = themeBuilder.toApiUrl(HOST, CARD_PROTOCOL);
-    const gistId = gist.trim().toLowerCase();
-    const publicGistLink = /^[a-f0-9]{1,32}$/.test(gistId)
+    const cardLink = themeBuilder.toApiUrl(HOST, CARD_PROTOCOL);
+    const { searchParams } = new URL(cardLink);
+    const gistId = searchParams.get("id") ?? "";
+    const wakatimeProfile = searchParams.get("username") ?? "";
+    const isExample = searchParams.get("demo") === "true";
+    const publicGistLink = PUBLIC_GIST_ID.test(gistId)
       ? `https://gist.github.com/${userId}/${gistId}`
-      : statsCardLink;
+      : cardLink;
+    const publicWakatimeLink = PUBLIC_WAKATIME_USERNAME.test(wakatimeProfile)
+      ? `https://wakatime.com/@${wakatimeProfile}`
+      : cardLink;
 
     const descriptors: Record<CardType, CardDescriptor> = {
       [CardType.STATS]: {
         guestHint: `username "${DEMO_USER}"`,
-        link: statsCardLink,
+        link: cardLink,
       },
       [CardType.TOP_LANGS]: {
         guestHint: `username "${DEMO_USER}"`,
-        link: statsCardLink,
+        link: cardLink,
       },
       [CardType.STREAK]: {
         guestHint: "",
-        link: statsCardLink,
+        link: cardLink,
         alt: "GitHub Contribution Streak",
       },
       [CardType.COMBINED]: {
         guestHint: "",
-        link: statsCardLink,
+        link: cardLink,
         alt: "GitHub Stats, Top Languages, and Contribution Streak",
       },
       [CardType.PIN]: {
@@ -97,17 +105,17 @@ export function useCardDescriptor({
       [CardType.GIST]: {
         guestHint: `Gist ID "${DEMO_GIST}"`,
         link: PERSONAL_MODE ? publicGistLink : gistUrl,
-        alt: "GitHub Gist Pin",
+        alt: isExample ? "GitHub Gist Pin example" : "GitHub Gist Pin",
       },
       [CardType.WAKATIME]: {
         guestHint: `WakaTime username "${DEMO_WAKATIME_USER}"`,
         link: PERSONAL_MODE
-          ? statsCardLink
+          ? publicWakatimeLink
           : `https://wakatime.com/@${wakatimeUser}`,
-        alt: "WakaTime Stats",
+        alt: isExample ? "WakaTime example stats" : "WakaTime Stats",
       },
     };
 
     return descriptors[selectedCard];
-  }, [selectedCard, themeBuilder, repo, userId, gist, gistUrl, wakatimeUser]);
+  }, [selectedCard, themeBuilder, repo, userId, gistUrl, wakatimeUser]);
 }

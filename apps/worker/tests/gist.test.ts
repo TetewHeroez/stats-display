@@ -69,6 +69,28 @@ afterEach(() => {
 });
 
 describe("GitHub Gist Pin", () => {
+  it("renders a labeled example without contacting GitHub", async () => {
+    const response = await request(
+      "?demo=true&theme=dark&show_owner=true&browser_rendering=true",
+      "github_pat_test",
+    );
+    const svg = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(svg).toContain("Example demo/notes.md");
+    expect(svg).toContain("Example data for a public GitHub gist.");
+    expect(svg).toContain("<foreignObject");
+    expect(upstreamFetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects a Gist ID alongside the example flag", async () => {
+    const response = await request(`?demo=true&id=${gistId}`);
+
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("Choose an example or a Gist ID.");
+    expect(upstreamFetch).not.toHaveBeenCalled();
+  });
+
   it("renders only the verified public gist metadata with upstream options", async () => {
     upstreamFetch
       .mockResolvedValueOnce(Response.json([ownerGist]))

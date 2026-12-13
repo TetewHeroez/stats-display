@@ -5,12 +5,14 @@ import { CARD_PROTOCOL, HOST } from "../../../constants";
 import type { CardUrlBuilder } from "../../models/CardUrl";
 
 import { SvgInline } from "./SvgInline";
+import type { CardPreviewStatus } from "./SvgInline";
 
 interface CardImageProps {
   card: CardUrlBuilder;
   stage: number;
   compact?: boolean;
   className?: string;
+  onStatusChange?: ((status: CardPreviewStatus) => void) | undefined;
   /** Forwarded to `SvgInline`'s shadow-root host. */
   ref?: Ref<HTMLDivElement>;
 }
@@ -20,6 +22,7 @@ export const CardImage = ({
   stage,
   compact = false,
   className,
+  onStatusChange,
   ref,
 }: CardImageProps) => {
   // `client=wizard` marks requests coming from the wizard preview.
@@ -32,6 +35,7 @@ export const CardImage = ({
         url={fullImageSrc}
         compact={compact}
         stage={stage}
+        onStatusChange={onStatusChange}
         ref={ref}
       />
     </div>
