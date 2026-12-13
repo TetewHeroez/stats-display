@@ -147,3 +147,9 @@ Versi Worker `49dfebb8-5b57-47bf-9c98-d1f4fa71fbb3` dari commit `7919dc9d` melay
 Kedua rute contoh merespons HTTP 200 dengan SVG berlabel. Kartu produksi dari profil WakaTime publik uji merespons HTTP 200 dan menampilkan statistik bahasa. Gist yang kosong dan profil WakaTime yang tidak ditemukan merespons HTTP 404. Permintaan Gist yang menggabungkan contoh dan ID mendapat HTTP 400. Combined masih menampilkan rank dan `/health` merespons HTTP 200.
 
 Chromium memverifikasi Display Card, Copy URL, Copy Markdown, dan Download PNG untuk kedua contoh. URL contoh membawa `demo=true`. Ketika sumber publik tidak tersedia, ketiga tombol ekspor dinonaktifkan dan **Change data source** membawa pengguna kembali ke input yang masih tersimpan. Chromium juga memverifikasi URL profil publik WakaTime dapat menghasilkan dan menyalin kartu dengan statistik bahasa nyata.
+
+## Sumber akun tetap untuk Gist dan WakaTime
+
+13 Desember 2026 WIB. Versi Worker `c3c6d117-1c8f-43ea-b9cf-51f533bd8025` dari commit `f893f3fd` melayani 100% trafik produksi. Build personal, typecheck, lint berkas yang direvisi, 935 tes, dan Wrangler dry run lulus.
+
+Chromium memverifikasi Select Card meminta sumber akun proyek untuk kedua kartu. Di Modify Parameters pilihan awalnya sumber publik proyek, dan WakaTime tidak memiliki input untuk mengganti akun. Pada Display Card, data yang belum tersedia menonaktifkan ekspor dan menampilkan **Change data source**. Example data tetap menghasilkan SVG HTTP 200 dan URL `demo=true` setelah dipilih. GitHub mengembalikan daftar Gist publik kosong, dan WakaTime mengembalikan HTTP 404 untuk `tetewheroez`. Worker menolak username akun lain dengan HTTP 400. Stats standar dan `/health` tetap merespons HTTP 200.
